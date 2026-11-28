@@ -30,6 +30,9 @@ public class UserDao {
                     user.setPassportNumber(rs.getString("passport_number"));
                     user.setEmail(rs.getString("email"));
                     user.setPhone(rs.getString("phone"));
+                    user.setCardHolder(rs.getString("card_holder"));
+                    user.setCardNumber(rs.getString("card_number"));
+                    user.setCardExpiry(rs.getString("card_expiry"));
                     return user;
                 }
             }
@@ -66,6 +69,17 @@ public class UserDao {
             pstmt.setString(6, user.getEmail());
             pstmt.setString(7, user.getPhone());
             pstmt.setString(8, user.getUsername());
+            pstmt.executeUpdate();
+        }
+    }
+    public void saveCardData(User user) throws SQLException {
+        String sql = "UPDATE users SET card_holder = ?, card_number = ?, card_expiry = ? WHERE username = ?";
+        try (Connection conn = Database.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, user.getCardHolder());
+            pstmt.setString(2, user.getCardNumber());
+            pstmt.setString(3, user.getCardExpiry());
+            pstmt.setString(4, user.getUsername());
             pstmt.executeUpdate();
         }
     }

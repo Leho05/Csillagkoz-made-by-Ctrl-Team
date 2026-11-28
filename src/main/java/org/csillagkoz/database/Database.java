@@ -58,7 +58,10 @@ public class Database {
                 + "id_type TEXT, "
                 + "passport_number TEXT, "
                 + "email TEXT, "
-                + "phone TEXT"
+                + "phone TEXT, "
+                + "card_holder TEXT, "
+                + "card_number TEXT, "
+                + "card_expiry TEXT"
                 + ");";
 
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
@@ -89,7 +92,8 @@ public class Database {
         }
         String[] profileColumns = {
                 "last_name", "first_name", "birth_date",
-                "id_type", "passport_number", "email", "phone"
+                "id_type", "passport_number", "email", "phone",
+                "card_holder", "card_number", "card_expiry"
         };
         for (String col : profileColumns) {
             if (!columns.contains(col)) {

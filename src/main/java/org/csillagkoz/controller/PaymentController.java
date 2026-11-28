@@ -1,21 +1,29 @@
 package org.csillagkoz.controller;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
+import javafx.geometry.Side;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import org.csillagkoz.App;
 import org.csillagkoz.database.FlightDao;
+import org.csillagkoz.database.UserDao;
 import org.csillagkoz.model.BookingModel;
 import org.csillagkoz.model.CartItem;
 import org.csillagkoz.model.Flight;
 import org.csillagkoz.model.Passenger;
 import org.csillagkoz.model.Ticket;
+import org.csillagkoz.model.User;
 import org.csillagkoz.service.BookingService;
+import org.csillagkoz.service.SessionManager;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -23,12 +31,15 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 public class PaymentController implements ModelAware {
 
     private BookingModel model;
     private final FlightDao flightDao = new FlightDao();
     private final BookingService bookingService = new BookingService();
+    private final UserDao userDao = new UserDao();
 
     @FXML private Button errorReportButton;
     @FXML private VBox cartSection;
@@ -60,6 +71,11 @@ public class PaymentController implements ModelAware {
     @FXML
     public void initialize() {
         amountLabel.setText("Fizetendő összeg: " + String.format("%.0f", currentAmountToPay) + " Ft");
+
+        User currentUser = SessionManager.getCurrentUser();
+        if (currentUser != null && currentUser.hasCardData()) {
+            setupCardAutofillMenu(currentUser);
+        }
     }
 
     private void refreshCartView() {
@@ -144,7 +160,10 @@ public class PaymentController implements ModelAware {
         alert.setContentText("Köszönjük a vásárlást, a jegyét rögzítettük a rendszerben.");
         alert.showAndWait();
 
-        // 4. Visszairányítás a főoldalra
+        // 4. Ha be van jelentkezve, megkérdezzük, hogy mentse-e a kártyaadatokat
+        askToSaveCardToProfile(holder, cardNumber, expiry);
+
+        // 5. Visszairányítás a főoldalra
         try {
             App.setRoot("ticket-booking", "Csillagköz - Jegyfoglalás");
         } catch (IOException e) {
@@ -232,6 +251,93 @@ public class PaymentController implements ModelAware {
             }
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    private void setupCardAutofillMenu(User user) {
+        ContextMenu cardMenu = new ContextMenu();
+        String num = user.getCardNumber();
+        String last4 = (num != null && num.length() >= 4) ? num.substring(num.length() - 4) : "****";
+        MenuItem item = new MenuItem("💳 " + user.getCardHolder() + "  (**** " + last4 + ")");
+        item.setOnAction(e -> {
+            if (cardHolderField != null) cardHolderField.setText(user.getCardHolder());
+            if (cardNumberField != null) cardNumberField.setText(user.getCardNumber());
+            if (expiryField != null) expiryField.setText(user.getCardExpiry());
+            if (cvcField != null) cvcField.requestFocus();
+        });
+        cardMenu.getItems().add(item);
+
+        TextField[] fields = {cardHolderField, cardNumberField, expiryField};
+        for (TextField field : fields) {
+            if (field == null) continue;
+
+            field.setOnMouseClicked(e -> {
+                if (field.getText() == null || field.getText().trim().isEmpty()) {
+                    showAutofillMenu(cardMenu, field);
+                }
+            });
+
+            field.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+                if (isFocused && (field.getText() == null || field.getText().trim().isEmpty())) {
+                    showAutofillMenu(cardMenu, field);
+                } else if (!isFocused) {
+                    cardMenu.hide();
+                }
+            });
+
+            field.textProperty().addListener((obs, oldText, newText) -> {
+                if (newText != null && !newText.trim().isEmpty()) {
+                    cardMenu.hide();
+                }
+            });
+        }
+
+        Platform.runLater(() -> {
+            if (cardHolderField != null && cardHolderField.isFocused()
+                    && (cardHolderField.getText() == null || cardHolderField.getText().trim().isEmpty())) {
+                showAutofillMenu(cardMenu, cardHolderField);
+            }
+        });
+    }
+
+    private void showAutofillMenu(ContextMenu menu, TextField field) {
+        if (field.getScene() != null && field.getScene().getWindow() != null
+                && field.getScene().getWindow().isShowing()) {
+            menu.show(field, Side.BOTTOM, 0, 2);
+        }
+    }
+
+    private void askToSaveCardToProfile(String holder, String cardNumber, String expiry) {
+        User currentUser = SessionManager.getCurrentUser();
+        if (currentUser == null) {
+            return;
+        }
+        boolean changed = !Objects.equals(currentUser.getCardHolder(), holder)
+                || !Objects.equals(currentUser.getCardNumber(), cardNumber)
+                || !Objects.equals(currentUser.getCardExpiry(), expiry);
+        if (!changed) {
+            return;
+        }
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Kártyaadatok mentése");
+        confirm.setHeaderText("Kártyaadatok mentése a fiókhoz");
+        confirm.setContentText("Szeretnéd elmenteni ezt a kártyát (CVC nélkül) a későbbi fizetésekhez?");
+
+        ButtonType yesBtn = new ButtonType("Igen");
+        ButtonType noBtn = new ButtonType("Nem");
+        confirm.getButtonTypes().setAll(yesBtn, noBtn);
+
+        Optional<ButtonType> result = confirm.showAndWait();
+        if (result.isPresent() && result.get() == yesBtn) {
+            currentUser.setCardHolder(holder);
+            currentUser.setCardNumber(cardNumber);
+            currentUser.setCardExpiry(expiry);
+            try {
+                userDao.saveCardData(currentUser);
+            } catch (SQLException e) {
+                System.err.println("Nem sikerült elmenteni a kártyaadatokat: " + e.getMessage());
+            }
         }
     }
 
