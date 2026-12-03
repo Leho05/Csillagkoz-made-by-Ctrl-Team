@@ -10,5 +10,7 @@ module org.csillagkoz {
     opens org.csillagkoz.controller to javafx.fxml;
 
     exports org.csillagkoz.model;
-    opens org.csillagkoz.model to javafx.fxml;
+    opens org.csillagkoz.model;
+
+    opens org.csillagkoz.service;
 }
