@@ -14,4 +14,5 @@ module org.csillagkoz {
 
     opens org.csillagkoz.service;
 
+    opens org.csillagkoz.visual;
 }
