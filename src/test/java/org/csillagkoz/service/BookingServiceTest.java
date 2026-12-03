@@ -110,4 +110,30 @@ class BookingServiceTest {
         assertFalse(bookingService.canBookFlight(marsFlight));
         assertFalse(bookingService.canBookFlight(null));
     }
+
+    @Test
+    @DisplayName("Null célállomású járat esetén kivételt dob")
+    void testCalculatePrice_NullDestinationThrows() {
+        Flight flightWithoutDest = new Flight("EMPTY-01", null,
+                LocalDateTime.now().plusDays(5),
+                LocalDateTime.now().plusDays(3), 10);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                bookingService.calculateTicketPrice(flightWithoutDest, "ECONOMY", "ADULT", LocalDate.of(1995, 5, 15))
+        );
+    }
+
+    @Test
+    @DisplayName("Null utazási osztály és null utastípus esetén az alapárral számol")
+    void testCalculatePrice_NullClassAndPassengerType() {
+        double price = bookingService.calculateTicketPrice(marsFlight, null, null, null);
+        assertEquals(100000.0, price, 0.01);
+    }
+
+    @Test
+    @DisplayName("Üres vagy null kosár foglalása azonnal false értékkel tér vissza")
+    void testProcessCartBooking_EmptyOrNull() {
+        assertFalse(bookingService.processCartBooking(null));
+        assertFalse(bookingService.processCartBooking(java.util.Collections.emptyList()));
+    }
 }
