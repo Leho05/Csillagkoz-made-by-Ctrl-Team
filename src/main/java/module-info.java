@@ -13,6 +13,6 @@ module org.csillagkoz {
     opens org.csillagkoz.model;
 
     opens org.csillagkoz.service;
-
     opens org.csillagkoz.visual;
+    opens org.csillagkoz.database;
 }

@@ -1,16 +1,17 @@
 package org.csillagkoz.database;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.sql.*;
 
 public class Database {
-    private static final String DB_URL = "jdbc:sqlite:csillagkoz.db";
+    static final String DEFAULT_DB_URL = "jdbc:sqlite:csillagkoz.db";
+    private static String dbUrl = DEFAULT_DB_URL;
+
+    static void setDbUrl(String url) {
+        dbUrl = url;
+    }
 
     public static Connection getConnection() throws SQLException {
-        return DriverManager.getConnection(DB_URL);
+        return DriverManager.getConnection(dbUrl);
     }
 
     public static void initDatabase() {
