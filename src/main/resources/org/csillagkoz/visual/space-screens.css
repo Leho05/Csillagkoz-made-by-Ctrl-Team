@@ -1,0 +1,116 @@
+.space-shell .step-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #a6c8d8;
+}
+.space-shell .report-button:focused {
+    -fx-border-color: #7ee9f2;
+}
+.space-form #errorLabel {
+    -fx-text-fill: #ff9ea9;
+}
+.space-form #statsLabel {
+    -fx-text-fill: #a8b9ce;
+}
+.space-form #amountLabel {
+    -fx-padding: 7 15;
+    -fx-background-color: #16374b;
+    -fx-background-radius: 8;
+    -fx-text-fill: #b4f4f4;
+}
+.space-form #cartButton,
+.space-form #searchButton,
+.space-form #submitButton,
+.space-form .button:default,
+.space-dialog .button:default {
+    -fx-background-color: #238193;
+    -fx-text-fill: #ffffff;
+}
+.space-form #cartButton:hover,
+.space-form #searchButton:hover,
+.space-form #submitButton:hover,
+.space-form .button:default:hover,
+.space-dialog .button:default:hover {
+    -fx-background-color: #2a687c;
+}
+.space-form #deleteButton {
+    -fx-background-color: #843e54;
+}
+.space-form #deleteButton:hover {
+    -fx-background-color: #9c4961;
+}
+
+.space-admin .list-view,
+.space-payment .list-view {
+    -fx-background-color: #101f33;
+    -fx-border-color: #365972;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-padding: 3;
+}
+.space-shell .space-form .list-view .list-cell {
+    -fx-background-color: #101f33;
+    -fx-text-fill: #e6eef8;
+    -fx-padding: 7 9;
+}
+.space-shell .space-form .list-view .list-cell:filled:odd {
+    -fx-background-color: #14283d;
+}
+.space-shell .space-form .list-view .list-cell:filled:hover,
+.space-shell .space-form .list-view .list-cell:filled:selected {
+    -fx-background-color: #235470;
+    -fx-text-fill: #ffffff;
+}
+.space-shell .space-form .list-view:focused {
+    -fx-border-color: #7ee9f2;
+}
+
+.space-cabin #seatGrid {
+    -fx-padding: 12;
+    -fx-background-color: #101f33;
+    -fx-background-radius: 12;
+    -fx-border-color: #365972;
+    -fx-border-radius: 12;
+    -fx-max-width: 430px;
+}
+.space-cabin #seatGrid .button {
+    -fx-padding: 5;
+    -fx-border-insets: -1;
+}
+.space-cabin #seatGrid .button:disabled {
+    -fx-opacity: 0.78;
+}
+.space-cabin .seat-legend .seat-key {
+    -fx-background-radius: 6;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 8;
+}
+.space-cabin .seat-key.seat-available {
+    -fx-background-color: #e0e0e0;
+    -fx-text-fill: #132b41;
+}
+.space-cabin .seat-key.seat-selected {
+    -fx-background-color: #0056b3;
+    -fx-text-fill: #ffffff;
+}
+.space-cabin .seat-key.seat-occupied {
+    -fx-background-color: #ffcccc;
+    -fx-text-fill: #880000;
+}
+
+.space-shell.space-dialog {
+    -fx-background-color: #0a182b;
+}
+.space-dialog > .header-panel {
+    -fx-background-color: #14283d;
+}
+.space-dialog > .header-panel .label {
+    -fx-text-fill: #edfbff;
+}
+.space-dialog .text-area,
+.space-dialog .text-area .content {
+    -fx-background-color: #eef4fa;
+    -fx-background-radius: 6;
+    -fx-text-fill: #132b41;
+    -fx-prompt-text-fill: #526782;
+}
