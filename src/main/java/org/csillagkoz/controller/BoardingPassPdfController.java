@@ -136,7 +136,6 @@ public class BoardingPassPdfController {
 
         drawText(sb, "F2", 8, 348, 698, 0.40, 0.48, 0.58, "CÉLÁLLOMÁS");
         drawWrappedText(sb, "F2", 11, 13.0, 348, 679, 187, 2, 0.05, 0.10, 0.22, destination);
-        drawText(sb, "F1", 9, 348, 638, 0.07, 0.56, 0.32, "Járat állapot: " + status);
 
         Passenger passenger = ticket.getPassenger();
         String pName = (passenger != null) ? safe(passenger.getName(), "-") : "-";
