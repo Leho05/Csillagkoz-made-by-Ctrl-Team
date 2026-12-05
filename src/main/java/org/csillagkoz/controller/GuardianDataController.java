@@ -33,6 +33,12 @@ public class GuardianDataController implements ModelAware {
     private Label passportErrorLabel;
 
     @FXML
+    private TextField phoneField;
+
+    @FXML
+    private Label phoneErrorLabel;
+
+    @FXML
     private void handleOpenErrorReport() {
         javafx.stage.Window owner = errorReportButton != null && errorReportButton.getScene() != null
                 ? errorReportButton.getScene().getWindow()
@@ -114,5 +120,12 @@ public class GuardianDataController implements ModelAware {
             return upper.matches("^[A-Z]{2}[0-9]{6}$");
         }
         return upper.matches("^[0-9]{6}[A-Z]{2}$");
+    }
+
+    private boolean isValidPhone(String phone) {
+        if (phone == null || phone.trim().isEmpty()) {
+            return false;
+        }
+        return phone.trim().matches("^(\\+\\d{8,15}|0\\d{8,14})$");
     }
 }
