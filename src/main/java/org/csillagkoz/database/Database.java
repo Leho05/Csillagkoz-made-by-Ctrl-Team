@@ -132,10 +132,16 @@ public class Database {
                         + "email = 'utas@csillagkoz.hu', "
                         + "phone = '+36301234567' "
                         + "WHERE username = 'utas' AND (last_name IS NULL OR last_name = '');";
+                String seedDefaultCardProfile = "UPDATE users SET "
+                        + "card_holder = 'Kovács János', "
+                        + "card_number = '1234567812345678', "
+                        + "card_expiry = '12/28' "
+                        + "WHERE username = 'utas' AND (card_holder IS NULL OR card_holder = '');";
 
                 stmt.executeUpdate(insertFlights);
                 stmt.executeUpdate(insertUsers);
                 stmt.executeUpdate(seedDefaultPassengerProfile);
+                stmt.executeUpdate(seedDefaultCardProfile);
 
                 System.out.println("Járatok sikeresen inicializálva az adatbázisba.");
             }
