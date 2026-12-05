@@ -39,6 +39,12 @@ public class GuardianDataController implements ModelAware {
     private Label phoneErrorLabel;
 
     @FXML
+    private TextField emailField;
+
+    @FXML
+    private Label emailErrorLabel;
+
+    @FXML
     private void handleOpenErrorReport() {
         javafx.stage.Window owner = errorReportButton != null && errorReportButton.getScene() != null
                 ? errorReportButton.getScene().getWindow()
@@ -127,5 +133,14 @@ public class GuardianDataController implements ModelAware {
             return false;
         }
         return phone.trim().matches("^(\\+\\d{8,15}|0\\d{8,14})$");
+    }
+
+    private boolean isValidEmail(String email) {
+        if (email == null || email.trim().isEmpty()) {
+            return false;
+        }
+        String trimmed = email.trim();
+        long atCount = trimmed.chars().filter(ch -> ch == '@').count();
+        return atCount == 1 && trimmed.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     }
 }

@@ -44,6 +44,12 @@
                 <Label fx:id="phoneErrorLabel" text="" style="-fx-text-fill: #ff4d4d; -fx-font-size: 11px;" visible="false"/>
             </HBox>
             <TextField fx:id="phoneField" promptText="+36 30 123 4567" prefWidth="300.0" maxWidth="300.0"/>
+
+            <HBox spacing="10.0" alignment="CENTER_LEFT" maxWidth="300.0">
+                <Label text="E-mail cím:"/>
+                <Label fx:id="emailErrorLabel" text="" style="-fx-text-fill: #ff4d4d; -fx-font-size: 11px;" visible="false"/>
+            </HBox>
+            <TextField fx:id="emailField" promptText="pelda@email.com" prefWidth="300.0" maxWidth="300.0"/>
         </children>
         <padding>
             <Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/>
