@@ -4,12 +4,28 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import org.csillagkoz.App;
+import org.csillagkoz.database.FlightDao;
 import org.csillagkoz.model.BookingModel;
+import org.csillagkoz.model.CartItem;
+import org.csillagkoz.model.Flight;
+import org.csillagkoz.model.Passenger;
+import org.csillagkoz.service.BookingService;
+
+import java.io.IOException;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.List;
 
 public class GuardianDataController implements ModelAware {
 
+    public static boolean addToCartAfterGuardian = false;
+
     private BookingModel model;
     private String selectedIdType = "PASSPORT";
+    private final FlightDao flightDao = new FlightDao();
+    private final BookingService bookingService = new BookingService();
 
     @FXML
     private Button errorReportButton;
@@ -71,6 +87,78 @@ public class GuardianDataController implements ModelAware {
         idCardTypeBtn.setStyle("-fx-background-color: #0056b3; -fx-text-fill: white;");
         passportTypeBtn.setStyle("-fx-background-color: #e0e0e0; -fx-text-fill: black;");
         passportField.setPromptText("Pl. 123456AB (6 szám, 2 betű)");
+    }
+
+    @FXML
+    private void handleBack() throws IOException {
+        App.setRoot("personal-data", "Csillagköz - Személyes adatok");
+    }
+
+    @FXML
+    private void handleFinalize() {
+        if (!validateInputs()) {
+            return;
+        }
+
+        String guardianName = fullNameField.getText().trim();
+        String guardianDocNumber = passportField.getText().trim().toUpperCase();
+        String guardianPhone = phoneField.getText().trim();
+        String guardianEmail = emailField.getText().trim();
+
+        System.out.println("Törvényes képviselő adatai rögzítve (" + selectedIdType + "): "
+                + guardianName + " | " + guardianDocNumber + " | " + guardianPhone + " | " + guardianEmail);
+
+        if (addToCartAfterGuardian) {
+            completeAddToCart();
+        } else {
+            completeDirectFinalize();
+        }
+    }
+
+    private boolean validateInputs() {
+        clearFieldError(fullNameField, fullNameErrorLabel);
+        clearFieldError(passportField, passportErrorLabel);
+        clearFieldError(phoneField, phoneErrorLabel);
+        clearFieldError(emailField, emailErrorLabel);
+
+        boolean hasError = false;
+
+        if (fullNameField == null || fullNameField.getText().trim().isEmpty()) {
+            setFieldError(fullNameField, fullNameErrorLabel, "* A mező kitöltése kötelező");
+            hasError = true;
+        } else if (!isValidFullName(fullNameField.getText())) {
+            setFieldError(fullNameField, fullNameErrorLabel, "Helytelen formátum! (Pl. Kovács János)");
+            hasError = true;
+        }
+
+        if (passportField == null || passportField.getText().trim().isEmpty()) {
+            setFieldError(passportField, passportErrorLabel, "* A mező kitöltése kötelező");
+            hasError = true;
+        } else if (!isValidDocumentNumber(passportField.getText())) {
+            String hint = "PASSPORT".equals(selectedIdType)
+                    ? "Helytelen formátum! (Pl. AB123456)"
+                    : "Helytelen formátum! (Pl. 123456AB)";
+            setFieldError(passportField, passportErrorLabel, hint);
+            hasError = true;
+        }
+
+        if (phoneField == null || phoneField.getText().trim().isEmpty()) {
+            setFieldError(phoneField, phoneErrorLabel, "* A mező kitöltése kötelező");
+            hasError = true;
+        } else if (!isValidPhone(phoneField.getText())) {
+            setFieldError(phoneField, phoneErrorLabel, "Helytelen formátum! (Pl. +3630... vagy 0630...)");
+            hasError = true;
+        }
+
+        if (emailField == null || emailField.getText().trim().isEmpty()) {
+            setFieldError(emailField, emailErrorLabel, "* A mező kitöltése kötelező");
+            hasError = true;
+        } else if (!isValidEmail(emailField.getText())) {
+            setFieldError(emailField, emailErrorLabel, "Helytelen formátum! (Pl. nev@domain.com)");
+            hasError = true;
+        }
+
+        return !hasError;
     }
 
     private void setFieldError(TextField field, Label label, String message) {
@@ -142,5 +230,95 @@ public class GuardianDataController implements ModelAware {
         String trimmed = email.trim();
         long atCount = trimmed.chars().filter(ch -> ch == '@').count();
         return atCount == 1 && trimmed.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    }
+
+    private void completeAddToCart() {
+        if (model == null) {
+            return;
+        }
+        try {
+            Flight flight = findFlightForDestination(model.getDestination());
+            if (flight == null) {
+                setFieldError(fullNameField, fullNameErrorLabel, "Nem található járat a kiválasztott célállomásra!");
+                return;
+            }
+
+            String fullName = (model.getLastName() + " " + model.getFirstName()).trim();
+            int age = Period.between(model.getBirthDate(), LocalDate.now()).getYears();
+            Passenger passenger = new Passenger(fullName, model.getPassportNumber(), age);
+            String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
+            double price = calculateFinalPrice();
+
+            model.addToCart(new CartItem(flight, passenger, travelClass, model.getSelectedSeat(), price));
+            model.clearCurrentBooking();
+
+            App.setRoot("ticket-booking", "Csillagköz - Jegyfoglalás");
+        } catch (SQLException | IOException e) {
+            System.err.println("Hiba a kosárba tételkor: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private void completeDirectFinalize() {
+        PaymentController.currentAmountToPay = calculateFinalPrice();
+        try {
+            App.setRoot("payment", "Csillagköz - Fizetés");
+        } catch (IOException e) {
+            System.err.println("Hiba a fizetési ablak betöltésekor: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private double calculateFinalPrice() {
+        double fallbackPrice = 150000;
+        if (model == null || model.getDestination() == null) {
+            return fallbackPrice;
+        }
+        try {
+            Flight flight = findFlightForDestination(model.getDestination());
+            if (flight != null) {
+                String passengerTypeCode = mapPassengerType(model.getPassengerType(), model.getBirthDate());
+                return bookingService.calculateTicketPrice(
+                        flight,
+                        model.getSelectedClass(),
+                        passengerTypeCode,
+                        model.getBirthDate()
+                );
+            }
+        } catch (SQLException e) {
+            System.err.println("Nem sikerült lekérni a járat árát: " + e.getMessage());
+        }
+        return fallbackPrice;
+    }
+
+    private Flight findFlightForDestination(String destinationName) throws SQLException {
+        List<Flight> flights = flightDao.getAllFlights();
+        Flight fallback = null;
+        for (Flight flight : flights) {
+            if (flight.getDestination() != null
+                    && destinationName.equalsIgnoreCase(flight.getDestination().getName())) {
+                if ("FOGLALHATÓ".equalsIgnoreCase(flight.getStatus()) && flight.getAvailableSeats() > 0) {
+                    return flight;
+                }
+                if (fallback == null) {
+                    fallback = flight;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    private String mapPassengerType(String uiPassengerType, LocalDate birthDate) {
+        if (uiPassengerType == null) {
+            return "ADULT";
+        }
+        String lower = uiPassengerType.toLowerCase();
+        if (lower.contains("gyermek") || lower.contains("diák")) {
+            return bookingService.isChild(birthDate) ? "CHILD" : "STUDENT";
+        }
+        if (lower.contains("nyugdíjas")) {
+            return "SENIOR";
+        }
+        return "ADULT";
     }
 }
