@@ -23,16 +23,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Fancy PDF beszállókártya-generátor a controller csomagban.
- * Külső függőség (pom.xml módosítás) és model/service/database/visual módosítás nélkül működik.
- */
 public class BoardingPassPdfController {
 
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
     private static final Map<CartItem, ExtraBookingDetails> CART_DETAILS = new IdentityHashMap<>();
 
-    // A4 méret pontokban: 595 x 842, külső kártya x=34..561 (szélesség: 527, középpont: 297.5)
+    // A4 méret pontokban: 595 x 842
     private static final double CARD_X = 34.0;
     private static final double CARD_W = 527.0;
     private static final double CARD_CENTER_X = CARD_X + (CARD_W / 2.0);
@@ -97,11 +93,9 @@ public class BoardingPassPdfController {
 
         StringBuilder sb = new StringBuilder();
 
-        // Külső keret és világos űrkártya háttér
         drawFilledRect(sb, CARD_X, 62, CARD_W, 748, 0.96, 0.98, 1.00);
         drawStrokedRect(sb, CARD_X, 62, CARD_W, 748, 1.5, 0.12, 0.58, 0.74);
 
-        // 1. Fejléc banner
         drawFilledRect(sb, CARD_X, 730, CARD_W, 80, 0.05, 0.10, 0.22);
         drawFilledRect(sb, CARD_X, 726, CARD_W, 4, 0.08, 0.72, 0.86);
 
@@ -110,7 +104,6 @@ public class BoardingPassPdfController {
         drawText(sb, "F2", 9, 412, 778, 0.96, 0.78, 0.20, "JEGYAZONOSÍTÓ");
         drawText(sb, "F2", 11, 412, 758, 1.0, 1.0, 1.0, safe(ticket.getTicketId(), "TKT-000000"));
 
-        // 2. Útvonal és járat blokk
         Flight flight = ticket.getFlight();
         String fallbackDeparture = firstNonBlank(
                 departureOverride,
@@ -134,21 +127,17 @@ public class BoardingPassPdfController {
         drawFilledRect(sb, 50, 628, 495, 86, 1.0, 1.0, 1.0);
         drawStrokedRect(sb, 50, 628, 495, 86, 1.0, 0.78, 0.86, 0.93);
 
-        // Bal oldal: indulási állomás (x=64..252, max szélesség: 188)
         drawText(sb, "F2", 8, 64, 698, 0.40, 0.48, 0.58, "INDULÁSI ÁLLOMÁS");
         drawWrappedText(sb, "F2", 11, 13.0, 64, 679, 186, 2, 0.05, 0.10, 0.22, departure);
         drawText(sb, "F1", 9, 64, 638, 0.35, 0.43, 0.53, "Indulás: " + depTime);
 
-        // Közép: járat nyíl és kód (x=256..339)
         drawText(sb, "F2", 14, 274, 674, 0.08, 0.65, 0.80, "===>");
         drawText(sb, "F2", 9, 268, 650, 0.38, 0.46, 0.56, flightId);
 
-        // Jobb oldal: célállomás tördeléssel (x=348..535, max szélesség: 187)
         drawText(sb, "F2", 8, 348, 698, 0.40, 0.48, 0.58, "CÉLÁLLOMÁS");
         drawWrappedText(sb, "F2", 11, 13.0, 348, 679, 187, 2, 0.05, 0.10, 0.22, destination);
         drawText(sb, "F1", 9, 348, 638, 0.07, 0.56, 0.32, "Járat állapot: " + status);
 
-        // 3. Utas- és jegyinformációk (3x2 kártya)
         Passenger passenger = ticket.getPassenger();
         String pName = (passenger != null) ? safe(passenger.getName(), "-") : "-";
         String pId = (passenger != null) ? safe(passenger.getGalacticId(), "-") : "-";
@@ -168,7 +157,6 @@ public class BoardingPassPdfController {
         drawBox(sb, 218, 476, 159, 64, "ÜLŐHELY", seatText);
         drawBox(sb, 387, 476, 158, 64, "FIZETETT ÖSSZEG", priceText);
 
-        // Kapcsolattartási és utastípus sáv
         String email = safe(firstNonBlank(
                 extra != null ? extra.email : null,
                 model != null ? model.getEmail() : null
@@ -186,7 +174,6 @@ public class BoardingPassPdfController {
         drawBox(sb, 245, 408, 150, 56, "TELEFONSZÁM", phone);
         drawBox(sb, 405, 408, 140, 56, "UTASTÍPUS", pType);
 
-        // 4. Törvényes képviselő blokk (ha kiskorú az utas és van képviselői adat)
         String gName = firstNonBlank(
                 passenger != null ? passenger.getGuardianName() : null,
                 model != null ? model.getGuardianFullName() : null
@@ -230,7 +217,6 @@ public class BoardingPassPdfController {
             drawText(sb, "F2", 10, 305, 296, 0.05, 0.10, 0.22, safe(gEmail, "-"));
         }
 
-        // 5. Letépővonal, pontosan középre igazított vonalkód és lábléc
         drawDashedLine(sb, CARD_X, 238, CARD_X + CARD_W, 238);
 
         drawCenteredBarcode(sb, ticket, flightId, seatText, CARD_CENTER_X, 150, 50);
@@ -432,7 +418,6 @@ public class BoardingPassPdfController {
         if (text == null || text.isEmpty()) {
             return 0.0;
         }
-        // WinAnsi / Helvetica átlagos karakter-szélesség arány pontméretre vetítve
         return text.length() * (fontSize * 0.47);
     }
 
@@ -476,9 +461,7 @@ public class BoardingPassPdfController {
         return dt != null ? dt.format(DATE_TIME_FMT) : "-";
     }
 
-    /**
-     * Magyar ékezetes karakterek kódolása WinAnsiEncoding (CP1252) oktális formára.
-     */
+    // Ékezetes és speciális karakterek kódolása WinAnsi (CP1252) oktális formára
     private String encodePdfText(String text) {
         if (text == null) {
             return "";
