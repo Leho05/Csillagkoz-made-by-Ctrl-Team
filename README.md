@@ -13,9 +13,10 @@ Egy asztali JavaFX alkalmazás, amely intergalaktikus űrutazások jegyfoglalás
 - **Kosárkezelés és több jegy vásárlása**: A személyes adatok megadása után a jegy kosárba tehető (`CartItem`), így egy menetben több jegy is összeállítható, a fizetési felületen pedig megtekinthetők és törölhetők a kosár tételei.
 - **Automatikus árkalkuláció (`BookingService`)**: A végső jegyár elég bonyolult: a kiválasztott járat adatbázisbeli alapárából, a célállomás típusából (Hold úti célok esetén 25% kedvezmény), az utastípusból (gyermek 50%, diák 20%, nyugdíjas 30% kedvezmény) és a kabinosztály-szorzóból (Business: 1.5x, First Class: 2.5x) számolódik.
 - **Személyes adatok, autofill és okmányok validációja**: Weboldalszerű lenyíló automatikus kitöltés bejelentkezett felhasználóknak, születési év választó, névformátum, korhatár (18+), e-mail cím, telefonszám, valamint útlevél és személyi igazolvány formai ellenőrzése.
-- **Fizetési terminál szimuláció és tranzakciós mentés**: Bankkártyás fizetési felület kártyaszám- (16 számjegy), lejárat- (`HH/ÉÉ`, nem lejárt kártya) és CVC-ellenőrzéssel (3 számjegy), amely sikeres ellenőrzés után egyetlen adatbázis-tranzakcióban rögzíti az utasokat, a jegyeket és csökkenti a járatok szabad helyeit.
+- **Fizetési terminál szimuláció és tranzakciós mentés**: Bankkártyás fizetési felület kártyaszám- (16 számjegy), lejárat- (`HH/ÉÉ`, nem lejárt kártya) és CVC-ellenőrzéssel (3 számjegy), hibás mezők vizuális kiemelésével, mentett kártyaadatok automatikus kitöltésével és mentésével (CVC nélkül). Sikeres ellenőrzés után egyetlen adatbázis-tranzakcióban (`commit` / `rollback`) rögzíti az utasokat, a jegyeket és csökkenti a járatok szabad helyeit.
 - **Adminisztrációs központ (`AdminController`)**: Az `ADMIN` szerepkörrel belépett felhasználók megtekinthetik és kezelhetik a rögzített jegyfoglalásokat, járatokat és regisztrált felhasználói fiókokat (beleértve a kijelölt jegyek, járatok és fiókok törlését).
 - **Hibabejelentő (`ErrorReportDialog`)**: Minden főbb képernyőről elérhető beépített hibabejelentő ablak.
+- **Automatizált tesztelés**: JUnit 5 alapú egység-, szolgáltatás- és izolált (`@TempDir`) adatbázis-tesztek.
 ---
 
 ## Használt technológiák
@@ -24,6 +25,7 @@ Egy asztali JavaFX alkalmazás, amely intergalaktikus űrutazások jegyfoglalás
 - **Grafikus felület (GUI)**: JavaFX 13 (FXML és Controls)
 - **Adatbázis & Perzisztencia**: SQLite (`sqlite-jdbc`)
 - **Build rendszer**: Apache Maven
+- **Tesztelés**: JUnit 5 (`junit-jupiter`)
 - **Naplózás**: SLF4J (`slf4j-nop`)
 
 ---
@@ -94,6 +96,7 @@ Csillagkoz-made-by-Ctrl-Team/
         ├── admin.fxml                           # Adminisztrációs központ nézet
         ├── error-report.fxml                    # Hibabejelentő ablak nézet
         └── visual/                              # Grafikai stíluslap, leképezés és képek
+└── src/test/java/org/csillagkoz/                # JUnit 5 tesztek (model, service, database, visual)
 ```
 
 ---
@@ -112,6 +115,11 @@ mvn clean javafx:run
 mvn -f visual-pom.xml compile javafx:run
 ```
 Windows alatt a `start-visual.cmd` fájllal is elindítható.
+
+### Tesztek futtatása
+```bash
+mvn test
+```
 
 ### Alapértelmezett tesztfiókok
 Az adatbázis inicializálásakor (`Database.java`) az alábbi két fiók jön létre automatikusan:

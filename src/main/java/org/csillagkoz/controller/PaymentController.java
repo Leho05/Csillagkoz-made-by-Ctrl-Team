@@ -114,7 +114,7 @@ public class PaymentController implements ModelAware {
 
     @FXML
     private void handlePayment() {
-        errorLabel.setVisible(false);
+        clearFieldErrors();
 
         String holder = cardHolderField.getText().trim();
         // Eltávolítjuk az esetleges szóközöket vagy kötőjeleket a kártyaszámból
@@ -123,27 +123,37 @@ public class PaymentController implements ModelAware {
         String cvc = cvcField.getText().trim();
 
         // 1. Egyszerű formai ellenőrzések (Validáció)
-        if (holder.isEmpty() || cardNumber.isEmpty() || expiry.isEmpty() || cvc.isEmpty()) {
+        boolean hasEmpty = false;
+        if (holder.isEmpty()) { markFieldError(cardHolderField); hasEmpty = true; }
+        if (cardNumber.isEmpty()) { markFieldError(cardNumberField); hasEmpty = true; }
+        if (expiry.isEmpty()) { markFieldError(expiryField); hasEmpty = true; }
+        if (cvc.isEmpty()) { markFieldError(cvcField); hasEmpty = true; }
+
+        if (hasEmpty) {
             showError("Minden mező kitöltése kötelező!");
             return;
         }
 
         if (!cardNumber.matches("\\d{16}")) {
+            markFieldError(cardNumberField);
             showError("A kártyaszámnak pontosan 16 számjegyből kell állnia!");
             return;
         }
 
         if (!expiry.matches("(0[1-9]|1[0-2])/\\d{2}")) {
+            markFieldError(expiryField);
             showError("A lejárati dátum formátuma HH/ÉÉ legyen (pl. 05/28)!");
             return;
         }
 
         if (isCardExpired(expiry)) {
+            markFieldError(expiryField);
             showError("A megadott bankkártya már lejárt!");
             return;
         }
 
         if (!cvc.matches("\\d{3}")) {
+            markFieldError(cvcField);
             showError("A CVC kódnak pontosan 3 számjegyből kell állnia!");
             return;
         }
@@ -341,7 +351,24 @@ public class PaymentController implements ModelAware {
         }
     }
 
+    private void clearFieldErrors() {
+        errorLabel.setVisible(false);
+        TextField[] fields = {cardHolderField, cardNumberField, expiryField, cvcField};
+        for (TextField field : fields) {
+            if (field != null) {
+                field.setStyle("");
+            }
+        }
+    }
+
+    private void markFieldError(TextField field) {
+        if (field != null) {
+            field.setStyle("-fx-border-color: #ff4d4d; -fx-border-width: 1.5px; -fx-border-radius: 4px; -fx-background-color: #fff0f0;");
+        }
+    }
+
     private void showError(String message) {
+        errorLabel.setStyle("-fx-text-fill: #ff4d4d; -fx-font-weight: bold;");
         errorLabel.setText(message);
         errorLabel.setVisible(true);
     }
