@@ -32,6 +32,11 @@ public class BoardingPassPdfController {
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
     private static final Map<CartItem, ExtraBookingDetails> CART_DETAILS = new IdentityHashMap<>();
 
+    // A4 méret pontokban: 595 x 842, külső kártya x=34..561 (szélesség: 527, középpont: 297.5)
+    private static final double CARD_X = 34.0;
+    private static final double CARD_W = 527.0;
+    private static final double CARD_CENTER_X = CARD_X + (CARD_W / 2.0);
+
     private static final class ExtraBookingDetails {
         private final String departure;
         private final String passengerType;
@@ -93,16 +98,16 @@ public class BoardingPassPdfController {
         StringBuilder sb = new StringBuilder();
 
         // Külső keret és világos űrkártya háttér
-        drawFilledRect(sb, 34, 62, 527, 748, 0.96, 0.98, 1.00);
-        drawStrokedRect(sb, 34, 62, 527, 748, 1.5, 0.12, 0.58, 0.74);
+        drawFilledRect(sb, CARD_X, 62, CARD_W, 748, 0.96, 0.98, 1.00);
+        drawStrokedRect(sb, CARD_X, 62, CARD_W, 748, 1.5, 0.12, 0.58, 0.74);
 
         // 1. Fejléc banner
-        drawFilledRect(sb, 34, 730, 527, 80, 0.05, 0.10, 0.22);
-        drawFilledRect(sb, 34, 726, 527, 4, 0.08, 0.72, 0.86);
+        drawFilledRect(sb, CARD_X, 730, CARD_W, 80, 0.05, 0.10, 0.22);
+        drawFilledRect(sb, CARD_X, 726, CARD_W, 4, 0.08, 0.72, 0.86);
 
-        drawText(sb, "F2", 17, 52, 778, 1.0, 1.0, 1.0, "CSILLAGKOZ LEGITARSASAG");
-        drawText(sb, "F1", 9, 52, 758, 0.62, 0.90, 0.96, "INTERGALAKTIKUS BESZALLOKARTYA  •  BOARDING PASS");
-        drawText(sb, "F2", 9, 412, 778, 0.96, 0.78, 0.20, "JEGYAZONOSITO");
+        drawText(sb, "F2", 17, 52, 778, 1.0, 1.0, 1.0, "CSILLAGKÖZ LÉGITÁRSASÁG");
+        drawText(sb, "F1", 9, 52, 758, 0.62, 0.90, 0.96, "INTERGALAKTIKUS BESZÁLLÓKÁRTYA  •  BOARDING PASS");
+        drawText(sb, "F2", 9, 412, 778, 0.96, 0.78, 0.20, "JEGYAZONOSÍTÓ");
         drawText(sb, "F2", 11, 412, 758, 1.0, 1.0, 1.0, safe(ticket.getTicketId(), "TKT-000000"));
 
         // 2. Útvonal és járat blokk
@@ -112,33 +117,36 @@ public class BoardingPassPdfController {
                 extra != null ? extra.departure : null,
                 model != null ? model.getDeparture() : null
         );
-        String departure = safe(fallbackDeparture, "Fold (Terra Kozpont)");
+        String departure = safe(fallbackDeparture, "Föld (Terra Központ)");
 
         String fallbackDest = firstNonBlank(
                 (flight != null && flight.getDestination() != null) ? flight.getDestination().getName() : null,
                 model != null ? model.getDestination() : null
         );
-        String destination = safe(fallbackDest, "Ismeretlen cel");
+        String destination = safe(fallbackDest, "Ismeretlen cél");
 
         String flightId = (flight != null) ? safe(flight.getFlightId(), "CSK-001") : "CSK-001";
         String depTime = (flight != null && flight.getDepartureTime() != null)
                 ? formatDateTime(flight.getDepartureTime())
                 : formatDateTime(ticket.getBookingDate());
-        String status = (flight != null) ? safe(flight.getStatus(), "MEGEROSITVE") : "MEGEROSITVE";
+        String status = (flight != null) ? safe(flight.getStatus(), "MEGERŐSÍTVE") : "MEGERŐSÍTVE";
 
-        drawFilledRect(sb, 50, 632, 495, 80, 1.0, 1.0, 1.0);
-        drawStrokedRect(sb, 50, 632, 495, 80, 1.0, 0.78, 0.86, 0.93);
+        drawFilledRect(sb, 50, 628, 495, 86, 1.0, 1.0, 1.0);
+        drawStrokedRect(sb, 50, 628, 495, 86, 1.0, 0.78, 0.86, 0.93);
 
-        drawText(sb, "F2", 8, 64, 694, 0.40, 0.48, 0.58, "INDULASI ALLOMAS");
-        drawText(sb, "F2", 12, 64, 673, 0.05, 0.10, 0.22, departure);
-        drawText(sb, "F1", 9, 64, 650, 0.35, 0.43, 0.53, "Indulas: " + depTime);
+        // Bal oldal: indulási állomás (x=64..252, max szélesség: 188)
+        drawText(sb, "F2", 8, 64, 698, 0.40, 0.48, 0.58, "INDULÁSI ÁLLOMÁS");
+        drawWrappedText(sb, "F2", 11, 13.0, 64, 679, 186, 2, 0.05, 0.10, 0.22, departure);
+        drawText(sb, "F1", 9, 64, 638, 0.35, 0.43, 0.53, "Indulás: " + depTime);
 
-        drawText(sb, "F2", 14, 274, 673, 0.08, 0.65, 0.80, "===>");
-        drawText(sb, "F2", 9, 270, 650, 0.38, 0.46, 0.56, flightId);
+        // Közép: járat nyíl és kód (x=256..339)
+        drawText(sb, "F2", 14, 274, 674, 0.08, 0.65, 0.80, "===>");
+        drawText(sb, "F2", 9, 268, 650, 0.38, 0.46, 0.56, flightId);
 
-        drawText(sb, "F2", 8, 355, 694, 0.40, 0.48, 0.58, "CELALLOMAS");
-        drawText(sb, "F2", 12, 355, 673, 0.05, 0.10, 0.22, destination);
-        drawText(sb, "F1", 9, 355, 650, 0.07, 0.56, 0.32, "Jarat allapot: " + status);
+        // Jobb oldal: célállomás tördeléssel (x=348..535, max szélesség: 187)
+        drawText(sb, "F2", 8, 348, 698, 0.40, 0.48, 0.58, "CÉLÁLLOMÁS");
+        drawWrappedText(sb, "F2", 11, 13.0, 348, 679, 187, 2, 0.05, 0.10, 0.22, destination);
+        drawText(sb, "F1", 9, 348, 638, 0.07, 0.56, 0.32, "Járat állapot: " + status);
 
         // 3. Utas- és jegyinformációk (3x2 kártya)
         Passenger passenger = ticket.getPassenger();
@@ -146,21 +154,21 @@ public class BoardingPassPdfController {
         String pId = (passenger != null) ? safe(passenger.getGalacticId(), "-") : "-";
         int ageVal = (passenger != null) ? passenger.getAge() : 0;
         String ageText = ageVal > 0
-                ? (ageVal + " ev" + (ageVal < 18 ? " (Kiskoru)" : ""))
+                ? (ageVal + " év" + (ageVal < 18 ? " (Kiskorú)" : ""))
                 : "-";
         String cabinText = formatTravelClass(ticket.getTravelClass());
         String seatText = safe(ticket.getSeatNumber(), "N/A");
         String priceText = String.format(Locale.US, "%.0f Ft", ticket.getFinalPrice());
 
-        drawBox(sb, 50, 554, 158, 64, "UTAS NEVE", pName);
-        drawBox(sb, 218, 554, 159, 64, "OKMANYSZAM / ID", pId);
-        drawBox(sb, 387, 554, 158, 64, "ELETKOR", ageText);
+        drawBox(sb, 50, 550, 158, 64, "UTAS NEVE", pName);
+        drawBox(sb, 218, 550, 159, 64, "OKMÁNYSZÁM / ID", pId);
+        drawBox(sb, 387, 550, 158, 64, "ÉLETKOR", ageText);
 
-        drawBox(sb, 50, 480, 158, 64, "KABINOSZTALY", cabinText);
-        drawBox(sb, 218, 480, 159, 64, "ULOHELY", seatText);
-        drawBox(sb, 387, 480, 158, 64, "FIZETETT OSSZEG", priceText);
+        drawBox(sb, 50, 476, 158, 64, "KABINOSZTÁLY", cabinText);
+        drawBox(sb, 218, 476, 159, 64, "ÜLŐHELY", seatText);
+        drawBox(sb, 387, 476, 158, 64, "FIZETETT ÖSSZEG", priceText);
 
-        // Kapcsolattartási és utastípus sáv (kosaras jegyeknél is az extra adatból)
+        // Kapcsolattartási és utastípus sáv
         String email = safe(firstNonBlank(
                 extra != null ? extra.email : null,
                 model != null ? model.getEmail() : null
@@ -174,9 +182,9 @@ public class BoardingPassPdfController {
                 model != null ? model.getPassengerType() : null
         ), inferPassengerTypeFromAge(ageVal));
 
-        drawBox(sb, 50, 412, 185, 56, "E-MAIL CIM", email);
-        drawBox(sb, 245, 412, 150, 56, "TELEFONSZAM", phone);
-        drawBox(sb, 405, 412, 140, 56, "UTASTIPUS", pType);
+        drawBox(sb, 50, 408, 185, 56, "E-MAIL CÍM", email);
+        drawBox(sb, 245, 408, 150, 56, "TELEFONSZÁM", phone);
+        drawBox(sb, 405, 408, 140, 56, "UTASTÍPUS", pType);
 
         // 4. Törvényes képviselő blokk (ha kiskorú az utas és van képviselői adat)
         String gName = firstNonBlank(
@@ -196,56 +204,41 @@ public class BoardingPassPdfController {
                 model != null ? model.getGuardianEmail() : null
         );
         String gDocType = (model != null && "IDCARD".equalsIgnoreCase(model.getGuardianIdType()))
-                ? "SZEMELYI IG. SZAM"
-                : "OKMANYSZAM";
+                ? "SZEMÉLYI IG. SZÁM"
+                : "OKMÁNYSZÁM";
 
         boolean showGuardian = (passenger != null && passenger.isMinor())
                 || (gName != null && !gName.isBlank());
 
         if (showGuardian) {
-            drawFilledRect(sb, 50, 276, 495, 122, 1.0, 0.98, 0.91);
-            drawStrokedRect(sb, 50, 276, 495, 122, 1.2, 0.86, 0.66, 0.14);
+            drawFilledRect(sb, 50, 274, 495, 122, 1.0, 0.98, 0.91);
+            drawStrokedRect(sb, 50, 274, 495, 122, 1.2, 0.86, 0.66, 0.14);
 
-            drawText(sb, "F2", 9, 64, 380, 0.62, 0.40, 0.0,
-                    "TORVENYES KEPVISELO ADATAI (18 EV ALATTI UTAS)");
+            drawText(sb, "F2", 9, 64, 378, 0.62, 0.40, 0.0,
+                    "TÖRVÉNYES KÉPVISELŐ ADATAI (18 ÉV ALATTI UTAS)");
 
-            drawText(sb, "F2", 8, 64, 358, 0.42, 0.46, 0.52, "KEPVISELO NEVE:");
-            drawText(sb, "F2", 10, 64, 343, 0.05, 0.10, 0.22, safe(gName, "-"));
+            drawText(sb, "F2", 8, 64, 356, 0.42, 0.46, 0.52, "KÉPVISELŐ NEVE:");
+            drawText(sb, "F2", 10, 64, 341, 0.05, 0.10, 0.22, safe(gName, "-"));
 
-            drawText(sb, "F2", 8, 305, 358, 0.42, 0.46, 0.52, gDocType + ":");
-            drawText(sb, "F2", 10, 305, 343, 0.05, 0.10, 0.22, safe(gDoc, "-"));
+            drawText(sb, "F2", 8, 305, 356, 0.42, 0.46, 0.52, gDocType + ":");
+            drawText(sb, "F2", 10, 305, 341, 0.05, 0.10, 0.22, safe(gDoc, "-"));
 
-            drawText(sb, "F2", 8, 64, 313, 0.42, 0.46, 0.52, "TELEFONSZAM:");
-            drawText(sb, "F2", 10, 64, 298, 0.05, 0.10, 0.22, safe(gPhone, "-"));
+            drawText(sb, "F2", 8, 64, 311, 0.42, 0.46, 0.52, "TELEFONSZÁM:");
+            drawText(sb, "F2", 10, 64, 296, 0.05, 0.10, 0.22, safe(gPhone, "-"));
 
-            drawText(sb, "F2", 8, 305, 313, 0.42, 0.46, 0.52, "E-MAIL CIM:");
-            drawText(sb, "F2", 10, 305, 298, 0.05, 0.10, 0.22, safe(gEmail, "-"));
+            drawText(sb, "F2", 8, 305, 311, 0.42, 0.46, 0.52, "E-MAIL CÍM:");
+            drawText(sb, "F2", 10, 305, 296, 0.05, 0.10, 0.22, safe(gEmail, "-"));
         }
 
-        // 5. Letépővonal, vonalkód és lábléc
-        drawDashedLine(sb, 34, 238, 561, 238);
-        drawText(sb, "F1", 8, 224, 244, 0.45, 0.52, 0.62, "BESZALLOKAPU ELLENORZO SZELVENY");
+        // 5. Letépővonal, pontosan középre igazított vonalkód és lábléc
+        drawDashedLine(sb, CARD_X, 238, CARD_X + CARD_W, 238);
 
-        String codeBasis = safe(ticket.getTicketId(), "CSK-BOARDING") + "-" + flightId + "-" + seatText;
-        double barX = 112;
-        for (int i = 0; i < 72; i++) {
-            int ch = codeBasis.charAt(i % codeBasis.length());
-            double barW = ((ch + i * 3) % 3 == 0) ? 3.2 : 1.5;
-            if (i % 2 == 0) {
-                drawFilledRect(sb, barX, 150, barW, 50, 0.05, 0.10, 0.22);
-            } else {
-                drawFilledRect(sb, barX, 150, barW, 50, 0.08, 0.65, 0.80);
-            }
-            barX += barW + 2.2;
-            if (barX > 482) {
-                break;
-            }
-        }
+        drawCenteredBarcode(sb, ticket, flightId, seatText, CARD_CENTER_X, 150, 50);
 
-        drawText(sb, "F2", 10, 155, 128, 0.05, 0.10, 0.22,
-                safe(ticket.getTicketId(), "TKT-000000") + "   •   Kiallitva: " + formatDateTime(ticket.getBookingDate()));
-        drawText(sb, "F1", 8, 124, 98, 0.38, 0.46, 0.56,
-                "Erkezes a csillagkapuhoz legkesobb indulas elott 60 perccel. Biztonsagos utazast kivanunk!");
+        drawCenteredText(sb, "F2", 10, CARD_CENTER_X, 128, 0.05, 0.10, 0.22,
+                safe(ticket.getTicketId(), "TKT-000000") + "   •   Kiállítva: " + formatDateTime(ticket.getBookingDate()));
+        drawCenteredText(sb, "F1", 8, CARD_CENTER_X, 98, 0.38, 0.46, 0.56,
+                "Érkezés a csillagkapuhoz legkésőbb indulás előtt 60 perccel. Biztonságos utazást kívánunk!");
 
         byte[] pdfBytes = buildSinglePagePdf(sb.toString());
         try (FileOutputStream fos = new FileOutputStream(outputFile)) {
@@ -253,6 +246,106 @@ public class BoardingPassPdfController {
         }
 
         return outputFile;
+    }
+
+    private void drawCenteredBarcode(StringBuilder sb, Ticket ticket, String flightId, String seatText,
+                                     double centerX, double y, double height) {
+        String codeBasis = safe(ticket.getTicketId(), "CSK-BOARDING") + "-" + flightId + "-" + seatText;
+        final int barCount = 68;
+        final double gap = 2.2;
+
+        double[] widths = new double[barCount];
+        double totalWidth = 0.0;
+        for (int i = 0; i < barCount; i++) {
+            int ch = codeBasis.charAt(i % codeBasis.length());
+            double barW = ((ch + i * 3) % 3 == 0) ? 3.2 : 1.6;
+            widths[i] = barW;
+            totalWidth += barW;
+            if (i < barCount - 1) {
+                totalWidth += gap;
+            }
+        }
+
+        double currentX = centerX - (totalWidth / 2.0);
+        for (int i = 0; i < barCount; i++) {
+            double barW = widths[i];
+            if (i % 2 == 0) {
+                drawFilledRect(sb, currentX, y, barW, height, 0.05, 0.10, 0.22);
+            } else {
+                drawFilledRect(sb, currentX, y, barW, height, 0.08, 0.65, 0.80);
+            }
+            currentX += barW + gap;
+        }
+    }
+
+    private void drawWrappedText(StringBuilder sb, String fontKey, int fontSize, double lineHeight,
+                                 double x, double firstLineY, double maxWidth, int maxLines,
+                                 double r, double g, double b, String rawText) {
+        List<String> lines = wrapText(rawText, fontSize, maxWidth, maxLines);
+        for (int i = 0; i < lines.size(); i++) {
+            double lineY = firstLineY - (i * lineHeight);
+            drawText(sb, fontKey, fontSize, x, lineY, r, g, b, lines.get(i));
+        }
+    }
+
+    private List<String> wrapText(String text, int fontSize, double maxWidth, int maxLines) {
+        List<String> result = new ArrayList<>();
+        String cleaned = safe(text, "-");
+        int maxCharsPerLine = Math.max(8, (int) Math.floor(maxWidth / (fontSize * 0.52)));
+
+        String[] words = cleaned.split("\\s+");
+        StringBuilder currentLine = new StringBuilder();
+
+        for (String word : words) {
+            if (word.length() > maxCharsPerLine) {
+                if (currentLine.length() > 0) {
+                    result.add(currentLine.toString());
+                    currentLine.setLength(0);
+                    if (result.size() >= maxLines) {
+                        break;
+                    }
+                }
+                int idx = 0;
+                while (idx < word.length() && result.size() < maxLines) {
+                    int end = Math.min(word.length(), idx + maxCharsPerLine);
+                    String chunk = word.substring(idx, end);
+                    if (result.size() == maxLines - 1 && end < word.length()) {
+                        chunk = truncate(chunk, maxCharsPerLine);
+                    }
+                    result.add(chunk);
+                    idx = end;
+                }
+                if (result.size() >= maxLines) {
+                    break;
+                }
+                continue;
+            }
+
+            String candidate = (currentLine.length() == 0) ? word : (currentLine + " " + word);
+            if (candidate.length() <= maxCharsPerLine) {
+                currentLine.setLength(0);
+                currentLine.append(candidate);
+            } else {
+                result.add(currentLine.toString());
+                if (result.size() >= maxLines) {
+                    currentLine.setLength(0);
+                    break;
+                }
+                currentLine.setLength(0);
+                currentLine.append(word);
+            }
+        }
+
+        if (currentLine.length() > 0 && result.size() < maxLines) {
+            result.add(currentLine.toString());
+        }
+
+        if (result.size() == maxLines && cleaned.length() > result.stream().mapToInt(String::length).sum() + maxLines) {
+            int lastIdx = result.size() - 1;
+            result.set(lastIdx, truncate(result.get(lastIdx), maxCharsPerLine));
+        }
+
+        return result;
     }
 
     public void openPdfFiles(List<File> files) {
@@ -292,7 +385,8 @@ public class BoardingPassPdfController {
         drawFilledRect(sb, x, y, w, h, 1.0, 1.0, 1.0);
         drawStrokedRect(sb, x, y, w, h, 0.9, 0.78, 0.86, 0.93);
         drawText(sb, "F2", 8, x + 9, y + h - 18, 0.42, 0.50, 0.60, label);
-        drawText(sb, "F2", 10, x + 9, y + 16, 0.05, 0.10, 0.22, truncate(value, 28));
+        int maxChars = Math.max(10, (int) ((w - 18) / 5.3));
+        drawText(sb, "F2", 10, x + 9, y + 16, 0.05, 0.10, 0.22, truncate(value, maxChars));
     }
 
     private String formatTravelClass(String travelClass) {
@@ -301,9 +395,9 @@ public class BoardingPassPdfController {
         }
         switch (travelClass.toUpperCase(Locale.ROOT)) {
             case "FIRST_CLASS":
-                return "FIRST CLASS (Elso)";
+                return "FIRST CLASS (Első)";
             case "BUSINESS":
-                return "BUSINESS (Masod)";
+                return "BUSINESS (Másod)";
             default:
                 return "ECONOMY (Harmad)";
         }
@@ -323,6 +417,23 @@ public class BoardingPassPdfController {
     private void drawDashedLine(StringBuilder sb, double x1, double y1, double x2, double y2) {
         sb.append(String.format(Locale.US, "q 1.0 w [4 4] 0 d 0.52 0.62 0.72 RG %.2f %.2f m %.2f %.2f l S Q\n",
                 x1, y1, x2, y2));
+    }
+
+    private void drawCenteredText(StringBuilder sb, String fontKey, int fontSize, double centerX, double y,
+                                  double r, double g, double b, String rawText) {
+        String encoded = encodePdfText(rawText);
+        double approxWidth = estimateWinAnsiTextWidth(rawText, fontSize);
+        double startX = centerX - (approxWidth / 2.0);
+        sb.append(String.format(Locale.US, "BT /%s %d Tf %.3f %.3f %.3f rg %.2f %.2f Td (%s) Tj ET\n",
+                fontKey, fontSize, r, g, b, startX, y, encoded));
+    }
+
+    private double estimateWinAnsiTextWidth(String text, int fontSize) {
+        if (text == null || text.isEmpty()) {
+            return 0.0;
+        }
+        // WinAnsi / Helvetica átlagos karakter-szélesség arány pontméretre vetítve
+        return text.length() * (fontSize * 0.47);
     }
 
     private void drawText(StringBuilder sb, String fontKey, int fontSize, double x, double y,
@@ -351,6 +462,9 @@ public class BoardingPassPdfController {
         if (text == null || text.length() <= maxLen) {
             return text;
         }
+        if (maxLen <= 1) {
+            return ".";
+        }
         return text.substring(0, maxLen - 1) + ".";
     }
 
@@ -362,28 +476,56 @@ public class BoardingPassPdfController {
         return dt != null ? dt.format(DATE_TIME_FMT) : "-";
     }
 
+    /**
+     * Magyar ékezetes karakterek kódolása WinAnsiEncoding (CP1252) oktális formára.
+     */
     private String encodePdfText(String text) {
         if (text == null) {
             return "";
         }
-        String normalized = text
-                .replace('ő', 'o').replace('Ő', 'O')
-                .replace('ű', 'u').replace('Ű', 'U');
-
         StringBuilder out = new StringBuilder();
-        for (int i = 0; i < normalized.length(); i++) {
-            char c = normalized.charAt(i);
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
             if (c == '\\' || c == '(' || c == ')') {
                 out.append('\\').append(c);
             } else if (c >= 32 && c <= 126) {
                 out.append(c);
-            } else if (c <= 255) {
-                out.append(String.format("\\%03o", (int) c));
             } else {
-                out.append('?');
+                int cp1252 = toCp1252Code(c);
+                if (cp1252 >= 0) {
+                    out.append(String.format(Locale.US, "\\%03o", cp1252));
+                } else {
+                    out.append('?');
+                }
             }
         }
         return out.toString();
+    }
+
+    private int toCp1252Code(char c) {
+        switch (c) {
+            case 'Á': return 0xC1;
+            case 'É': return 0xC9;
+            case 'Í': return 0xCD;
+            case 'Ó': return 0xD3;
+            case 'Ö': return 0xD6;
+            case 'Ő': return 0xD5;
+            case 'Ú': return 0xDA;
+            case 'Ü': return 0xDC;
+            case 'Ű': return 0xDB;
+            case 'á': return 0xE1;
+            case 'é': return 0xE9;
+            case 'í': return 0xED;
+            case 'ó': return 0xF3;
+            case 'ö': return 0xF6;
+            case 'ő': return 0xF5;
+            case 'ú': return 0xFA;
+            case 'ü': return 0xFC;
+            case 'ű': return 0xFB;
+            case '•': return 0x95;
+            default:
+                return (c <= 0xFF) ? (int) c : -1;
+        }
     }
 
     private byte[] buildSinglePagePdf(String contentStream) throws IOException {
