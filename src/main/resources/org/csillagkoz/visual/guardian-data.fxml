@@ -22,6 +22,22 @@
                 <Label fx:id="fullNameErrorLabel" text="" style="-fx-text-fill: #ff4d4d; -fx-font-size: 11px;" visible="false"/>
             </HBox>
             <TextField fx:id="fullNameField" promptText="Pl. Kovács János" prefWidth="300.0" maxWidth="300.0"/>
+
+            <HBox spacing="10.0" alignment="CENTER_LEFT" maxWidth="300.0">
+                <Label text="Okmány típusa:"/>
+            </HBox>
+            <HBox spacing="10.0" alignment="CENTER_LEFT" maxWidth="300.0">
+                <children>
+                    <Button fx:id="passportTypeBtn" text="Útlevél" prefWidth="145.0" onAction="#handleSelectPassport" style="-fx-background-color: #0056b3; -fx-text-fill: white;"/>
+                    <Button fx:id="idCardTypeBtn" text="Személyi igazolvány" prefWidth="145.0" onAction="#handleSelectIdCard" style="-fx-background-color: #e0e0e0; -fx-text-fill: black;"/>
+                </children>
+            </HBox>
+
+            <HBox spacing="10.0" alignment="CENTER_LEFT" maxWidth="300.0">
+                <Label text="Okmány száma:"/>
+                <Label fx:id="passportErrorLabel" text="" style="-fx-text-fill: #ff4d4d; -fx-font-size: 11px;" visible="false"/>
+            </HBox>
+            <TextField fx:id="passportField" promptText="Pl. AB123456 (2 betű, 6 szám)" prefWidth="300.0" maxWidth="300.0"/>
         </children>
         <padding>
             <Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/>

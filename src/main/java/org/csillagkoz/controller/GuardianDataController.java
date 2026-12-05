@@ -9,6 +9,7 @@ import org.csillagkoz.model.BookingModel;
 public class GuardianDataController implements ModelAware {
 
     private BookingModel model;
+    private String selectedIdType = "PASSPORT";
 
     @FXML
     private Button errorReportButton;
@@ -18,6 +19,18 @@ public class GuardianDataController implements ModelAware {
 
     @FXML
     private Label fullNameErrorLabel;
+
+    @FXML
+    private Button passportTypeBtn;
+
+    @FXML
+    private Button idCardTypeBtn;
+
+    @FXML
+    private TextField passportField;
+
+    @FXML
+    private Label passportErrorLabel;
 
     @FXML
     private void handleOpenErrorReport() {
@@ -30,6 +43,22 @@ public class GuardianDataController implements ModelAware {
     @Override
     public void setModel(BookingModel model) {
         this.model = model;
+    }
+
+    @FXML
+    private void handleSelectPassport() {
+        selectedIdType = "PASSPORT";
+        passportTypeBtn.setStyle("-fx-background-color: #0056b3; -fx-text-fill: white;");
+        idCardTypeBtn.setStyle("-fx-background-color: #e0e0e0; -fx-text-fill: black;");
+        passportField.setPromptText("Pl. AB123456 (2 betű, 6 szám)");
+    }
+
+    @FXML
+    private void handleSelectIdCard() {
+        selectedIdType = "IDCARD";
+        idCardTypeBtn.setStyle("-fx-background-color: #0056b3; -fx-text-fill: white;");
+        passportTypeBtn.setStyle("-fx-background-color: #e0e0e0; -fx-text-fill: black;");
+        passportField.setPromptText("Pl. 123456AB (6 szám, 2 betű)");
     }
 
     private void setFieldError(TextField field, Label label, String message) {
@@ -74,5 +103,16 @@ public class GuardianDataController implements ModelAware {
             }
         }
         return true;
+    }
+
+    private boolean isValidDocumentNumber(String docNumber) {
+        if (docNumber == null) {
+            return false;
+        }
+        String upper = docNumber.trim().toUpperCase();
+        if ("PASSPORT".equals(selectedIdType)) {
+            return upper.matches("^[A-Z]{2}[0-9]{6}$");
+        }
+        return upper.matches("^[0-9]{6}[A-Z]{2}$");
     }
 }
