@@ -25,11 +25,13 @@ import org.csillagkoz.model.User;
 import org.csillagkoz.service.BookingService;
 import org.csillagkoz.service.SessionManager;
 
+import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -40,6 +42,7 @@ public class PaymentController implements ModelAware {
     private final FlightDao flightDao = new FlightDao();
     private final BookingService bookingService = new BookingService();
     private final UserDao userDao = new UserDao();
+    private final BoardingPassPdfController boardingPassPdfController = new BoardingPassPdfController();
 
     @FXML private Button errorReportButton;
     @FXML private VBox cartSection;
@@ -148,17 +151,28 @@ public class PaymentController implements ModelAware {
             return;
         }
 
-        // 2. MENTÉS AZ ADATBÁZISBA TRANZAKCIÓVAL
-        if (!saveBooking()) {
+        // 2. MENTÉS AZ ADATBÁZISBA TRANZAKCIÓVAL + PDF BESZÁLLÓKÁRTYA GENERÁLÁS
+        List<File> generatedPdfs = new ArrayList<>();
+        if (!saveBooking(generatedPdfs)) {
             return;
         }
 
         // 3. Ha minden adat helyes és a mentés is sikeres, sikeres fizetés üzenet
+        StringBuilder content = new StringBuilder("Köszönjük a vásárlást, a jegyét rögzítettük a rendszerben.");
+        if (!generatedPdfs.isEmpty()) {
+            content.append("\n\nElkészült PDF beszállókártya:");
+            for (File pdf : generatedPdfs) {
+                content.append("\n• ").append(pdf.getPath());
+            }
+        }
+
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Sikeres fizetés");
         alert.setHeaderText("A tranzakció sikeresen megtörtént!");
-        alert.setContentText("Köszönjük a vásárlást, a jegyét rögzítettük a rendszerben.");
+        alert.setContentText(content.toString());
         alert.showAndWait();
+
+        boardingPassPdfController.openPdfFiles(generatedPdfs);
 
         // 4. Ha be van jelentkezve, megkérdezzük, hogy mentse-e a kártyaadatokat
         askToSaveCardToProfile(holder, cardNumber, expiry);
@@ -178,13 +192,35 @@ public class PaymentController implements ModelAware {
         return YearMonth.of(year, month).isBefore(YearMonth.now());
     }
 
-    private boolean saveBooking() {
+    private boolean saveBooking(List<File> generatedPdfs) {
         // Ha a kosárban vannak jegyek, az egész kosarat egyetlen tranzakcióban mentjük el
         if (model != null && !model.getCart().isEmpty()) {
-            if (!bookingService.processCartBooking(model.getCart())) {
+            List<CartItem> cartSnapshot = new ArrayList<>(model.getCart());
+            String departureSnapshot = model.getDeparture();
+
+            if (!bookingService.processCartBooking(cartSnapshot)) {
                 showError("Nem sikerült rögzíteni a kosárban lévő foglalásokat az adatbázisban!");
                 return false;
             }
+
+            long baseId = System.currentTimeMillis();
+            int idx = 1;
+            for (CartItem item : cartSnapshot) {
+                Ticket t = new Ticket(
+                        "TKT-" + baseId + "-" + idx++,
+                        item.getPassenger(),
+                        item.getFlight(),
+                        item.getTravelClass(),
+                        item.getPrice(),
+                        item.getSeatNumber()
+                );
+                try {
+                    generatedPdfs.add(boardingPassPdfController.generateBoardingPass(t, model, departureSnapshot));
+                } catch (IOException e) {
+                    System.err.println("PDF generálási hiba (" + t.getTicketId() + "): " + e.getMessage());
+                }
+            }
+
             model.clearCart();
             model.clearCurrentBooking();
             return true;
@@ -226,10 +262,19 @@ public class PaymentController implements ModelAware {
         String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
         Ticket ticket = new Ticket(ticketId, passenger, flight, travelClass, currentAmountToPay, model.getSelectedSeat());
 
+        String departureSnapshot = model.getDeparture();
+
         if (!bookingService.processBooking(passenger, ticket, flight, 0)) {
             showError("Nem sikerült rögzíteni a foglalást az adatbázisban!");
             return false;
         }
+
+        try {
+            generatedPdfs.add(boardingPassPdfController.generateBoardingPass(ticket, model, departureSnapshot));
+        } catch (IOException e) {
+            System.err.println("PDF generálási hiba (" + ticket.getTicketId() + "): " + e.getMessage());
+        }
+
         model.clearCurrentBooking();
         return true;
     }
