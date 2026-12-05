@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -15,6 +16,12 @@
             <Label text="TÖRVÉNYES KÉPVISELŐ ADATAI" style="-fx-font-size: 16px; -fx-font-weight: bold;"/>
             <Label text="18 éven aluli utas esetén a törvényes képviselő adatainak megadása kötelező."
                    style="-fx-text-fill: #666666;" wrapText="true"/>
+
+            <HBox spacing="10.0" alignment="CENTER_LEFT" maxWidth="300.0">
+                <Label text="Törvényes képviselő teljes neve:"/>
+                <Label fx:id="fullNameErrorLabel" text="" style="-fx-text-fill: #ff4d4d; -fx-font-size: 11px;" visible="false"/>
+            </HBox>
+            <TextField fx:id="fullNameField" promptText="Pl. Kovács János" prefWidth="300.0" maxWidth="300.0"/>
         </children>
         <padding>
             <Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/>
