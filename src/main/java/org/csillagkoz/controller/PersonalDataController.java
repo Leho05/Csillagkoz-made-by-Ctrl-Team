@@ -55,7 +55,6 @@ public class PersonalDataController implements ModelAware {
     public void setModel(BookingModel model) {
         this.model = model;
 
-        // Ha a modellben már el vannak mentve adatok (pl. visszalépett majd újra idejött), automatikusan kitöltjük a mezőket:
         if (model != null && model.getLastName() != null) {
             if (lastNameField != null) lastNameField.setText(model.getLastName());
             if (firstNameField != null) firstNameField.setText(model.getFirstName());
@@ -66,7 +65,6 @@ public class PersonalDataController implements ModelAware {
             return;
         }
 
-        // Ha be van jelentkezve a felhasználó és vannak mentett adatai, bekötjük a weboldalas lenyíló autofill menüt
         User currentUser = SessionManager.getCurrentUser();
         if (currentUser != null && currentUser.hasPersonalData()) {
             setupAutofillMenu(currentUser);
@@ -112,7 +110,6 @@ public class PersonalDataController implements ModelAware {
 
     @FXML
     private void initialize() {
-        // Születési év legördülő lista feltöltése (aktuális évtől 1920-ig)
         if (birthYearComboBox != null) {
             int currentYear = LocalDate.now().getYear();
             for (int y = currentYear; y >= 1920; y--) {
@@ -131,7 +128,6 @@ public class PersonalDataController implements ModelAware {
             });
         }
 
-        // Jövőbeni dátumok letiltása a naptárban + év szinkronizálása
         if (birthDatePicker != null) {
             birthDatePicker.valueProperty().addListener((obs, oldDate, newDate) -> {
                 if (newDate != null && birthYearComboBox != null && !Integer.valueOf(newDate.getYear()).equals(birthYearComboBox.getValue())) {
@@ -158,7 +154,6 @@ public class PersonalDataController implements ModelAware {
         }
     }
 
-    // Útlevél okmánytípus kiválasztása és a gombok állapotának/stílusának frissítése
     @FXML
     private void handleSelectPassport() {
         selectedIdType = "PASSPORT";
@@ -167,7 +162,6 @@ public class PersonalDataController implements ModelAware {
         passportField.setPromptText("Pl. AB123456 (2 betű, 6 szám)");
     }
 
-    // Személyi igazolvány okmánytípus kiválasztása és a gombok állapotának/stílusának frissítése
     @FXML
     private void handleSelectIdCard() {
         selectedIdType = "IDCARD";
@@ -232,6 +226,13 @@ public class PersonalDataController implements ModelAware {
         }
     }
 
+    private boolean isUnder18() {
+        if (birthDatePicker == null || birthDatePicker.getValue() == null) {
+            return false;
+        }
+        return Period.between(birthDatePicker.getValue(), LocalDate.now()).getYears() < 18;
+    }
+
     @FXML
     private void handleBack() throws IOException {
         saveInputToModel();
@@ -266,6 +267,17 @@ public class PersonalDataController implements ModelAware {
             return;
         }
 
+        if (isUnder18()) {
+            try {
+                GuardianDataController.addToCartAfterGuardian = true;
+                App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
+            } catch (IOException e) {
+                System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
+                e.printStackTrace();
+            }
+            return;
+        }
+
         try {
             Flight flight = findFlightForDestination(model.getDestination());
             if (flight == null) {
@@ -295,7 +307,17 @@ public class PersonalDataController implements ModelAware {
             return;
         }
 
-        //Adatok megjelenítése a képernyőn
+        if (isUnder18()) {
+            try {
+                GuardianDataController.addToCartAfterGuardian = false;
+                App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
+            } catch (IOException e) {
+                System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
+                e.printStackTrace();
+            }
+            return;
+        }
+
         System.out.println("A jegy vásárlása sikeresen megtörtént!");
         if (model != null) {
             System.out.println("Utas: " + model.getLastName() + " " + model.getFirstName());
@@ -306,11 +328,9 @@ public class PersonalDataController implements ModelAware {
         double finalPrice = calculateFinalPrice();
         PaymentController.currentAmountToPay = finalPrice;
 
-        // Átiranyítás a fizetési ablakra
         try {
             App.setRoot("payment", "Csillagköz - Fizetés");
-        } catch (IOException e)
-        {
+        } catch (IOException e) {
             System.err.println("Hiba a fizetési ablak betöltésekor: " + e.getMessage());
             e.printStackTrace();
         }
@@ -320,7 +340,6 @@ public class PersonalDataController implements ModelAware {
         clearErrors();
         boolean hasError = false;
 
-        // 1. Ellenőrzés: Üresek-e a mezők?
         if (lastNameField == null || lastNameField.getText().trim().isEmpty()) {
             setError(lastNameField, lastNameErrorLabel, "* A mező kitöltése kötelező");
             hasError = true;
@@ -346,14 +365,11 @@ public class PersonalDataController implements ModelAware {
             hasError = true;
         }
 
-        // Segédfüggvény a név formátum ellenőrzésére (minden szó nagybetűvel kezdődik, a többi kisbetű, támogatja a szóközt és kötőjelet is)
         java.util.function.Predicate<String> isValidNameFormat = name -> {
             if (name == null || name.trim().isEmpty()) return false;
             String trimmed = name.trim();
-            // Csak betűket, szóközt és kötőjelet tartalmazhat
             if (!trimmed.matches("^[\\p{L}\\s-]+$")) return false;
 
-            // Szavakra bontjuk (szóköz vagy kötőjel mentén)
             String[] words = trimmed.split("[\\s-]+");
             for (String word : words) {
                 if (word.isEmpty()) continue;
@@ -369,7 +385,6 @@ public class PersonalDataController implements ModelAware {
             return true;
         };
 
-        // Vezetéknév formátum ellenőrzése
         if (lastNameField != null && lastNameField.getText() != null && !lastNameField.getText().trim().isEmpty()) {
             if (!isValidNameFormat.test(lastNameField.getText())) {
                 setError(lastNameField, lastNameErrorLabel, "Helytelen formátum! (Pl. Kovács)");
@@ -377,7 +392,6 @@ public class PersonalDataController implements ModelAware {
             }
         }
 
-        // Keresztnév formátum ellenőrzése
         if (firstNameField != null && firstNameField.getText() != null && !firstNameField.getText().trim().isEmpty()) {
             if (!isValidNameFormat.test(firstNameField.getText())) {
                 setError(firstNameField, firstNameErrorLabel, "Helytelen formátum! (Pl. János)");
@@ -385,18 +399,6 @@ public class PersonalDataController implements ModelAware {
             }
         }
 
-        // 2. Ellenőrzés: Elmúlt-e 18 éves? (Csak akkor vizsgáljuk, ha nem üres a dátum)
-        if (birthDatePicker != null && birthDatePicker.getValue() != null) {
-            LocalDate birthDate = birthDatePicker.getValue();
-            int age = Period.between(birthDate, LocalDate.now()).getYears();
-
-            if (age < 18) {
-                setDatePickerError(birthDatePicker, birthDateErrorLabel, "Hiba: Csak 18 év felett!");
-                hasError = true;
-            }
-        }
-
-        // 3. Ellenőrzés: E-mail cím formátuma
         if (emailField != null && emailField.getText() != null && !emailField.getText().trim().isEmpty()) {
             String email = emailField.getText().trim();
             long atCount = email.chars().filter(ch -> ch == '@').count();
@@ -406,7 +408,6 @@ public class PersonalDataController implements ModelAware {
             }
         }
 
-        // 4. Ellenőrzés: Telefonszám (+CC... vagy 06...)
         if (phoneField != null && phoneField.getText() != null && !phoneField.getText().trim().isEmpty()) {
             String phone = phoneField.getText().trim();
             if (!phone.matches("^(\\+\\d{8,15}|0\\d{8,14})$")) {
@@ -415,7 +416,6 @@ public class PersonalDataController implements ModelAware {
             }
         }
 
-        // 5. Ellenőrzés: Útlevél /Személyi igazolvány száma
         if (passportField != null && passportField.getText() != null && !passportField.getText().trim().isEmpty()) {
             String passport = passportField.getText().trim().toUpperCase();
             boolean isValidId = false;
@@ -435,15 +435,11 @@ public class PersonalDataController implements ModelAware {
             }
         }
 
-        // Ha bármilyen hiba van
         if (hasError) {
             return false;
         }
 
-        //Sikeres validációnál mentjük a modellbe
         saveInputToModel();
-
-        // Ha be van jelentkezve, megkérdezzük, hogy mentse-e az adatokat a fiókjához
         askToSaveToProfile();
         return true;
     }
@@ -533,7 +529,6 @@ public class PersonalDataController implements ModelAware {
                 }
             });
         }
-
 
         Platform.runLater(() -> {
             if (lastNameField != null && lastNameField.isFocused()
