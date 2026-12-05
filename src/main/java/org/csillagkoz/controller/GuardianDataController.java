@@ -71,6 +71,42 @@ public class GuardianDataController implements ModelAware {
     @Override
     public void setModel(BookingModel model) {
         this.model = model;
+        if (model != null) {
+            if ("IDCARD".equalsIgnoreCase(model.getGuardianIdType())) {
+                handleSelectIdCard();
+            } else {
+                handleSelectPassport();
+            }
+            if (fullNameField != null && model.getGuardianFullName() != null) {
+                fullNameField.setText(model.getGuardianFullName());
+            }
+            if (passportField != null && model.getGuardianPassportNumber() != null) {
+                passportField.setText(model.getGuardianPassportNumber());
+            }
+            if (phoneField != null && model.getGuardianPhone() != null) {
+                phoneField.setText(model.getGuardianPhone());
+            }
+            if (emailField != null && model.getGuardianEmail() != null) {
+                emailField.setText(model.getGuardianEmail());
+            }
+        }
+    }
+
+    private void saveInputToModel() {
+        if (model == null) return;
+        model.setGuardianIdType(selectedIdType);
+        if (fullNameField != null && fullNameField.getText() != null) {
+            model.setGuardianFullName(fullNameField.getText().trim());
+        }
+        if (passportField != null && passportField.getText() != null) {
+            model.setGuardianPassportNumber(passportField.getText().trim().toUpperCase());
+        }
+        if (phoneField != null && phoneField.getText() != null) {
+            model.setGuardianPhone(phoneField.getText().trim());
+        }
+        if (emailField != null && emailField.getText() != null) {
+            model.setGuardianEmail(emailField.getText().trim());
+        }
     }
 
     @FXML
@@ -91,6 +127,7 @@ public class GuardianDataController implements ModelAware {
 
     @FXML
     private void handleBack() throws IOException {
+        saveInputToModel();
         App.setRoot("personal-data", "Csillagköz - Személyes adatok");
     }
 
@@ -99,6 +136,7 @@ public class GuardianDataController implements ModelAware {
         if (!validateInputs()) {
             return;
         }
+        saveInputToModel();
 
         String guardianName = fullNameField.getText().trim();
         String guardianDocNumber = passportField.getText().trim().toUpperCase();
@@ -246,6 +284,10 @@ public class GuardianDataController implements ModelAware {
             String fullName = (model.getLastName() + " " + model.getFirstName()).trim();
             int age = Period.between(model.getBirthDate(), LocalDate.now()).getYears();
             Passenger passenger = new Passenger(fullName, model.getPassportNumber(), age);
+            passenger.setGuardianName(model.getGuardianFullName());
+            passenger.setGuardianId(model.getGuardianPassportNumber());
+            passenger.setGuardianPhone(model.getGuardianPhone());
+            passenger.setGuardianEmail(model.getGuardianEmail());
             String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
             double price = calculateFinalPrice();
 

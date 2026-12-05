@@ -216,6 +216,12 @@ public class PaymentController implements ModelAware {
                 : 18;
 
         Passenger passenger = new Passenger(fullName, model.getPassportNumber(), age);
+        if (passenger.isMinor()) {
+            passenger.setGuardianName(model.getGuardianFullName());
+            passenger.setGuardianId(model.getGuardianPassportNumber());
+            passenger.setGuardianPhone(model.getGuardianPhone());
+            passenger.setGuardianEmail(model.getGuardianEmail());
+        }
         String ticketId = "TKT-" + System.currentTimeMillis();
         String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
         Ticket ticket = new Ticket(ticketId, passenger, flight, travelClass, currentAmountToPay, model.getSelectedSeat());

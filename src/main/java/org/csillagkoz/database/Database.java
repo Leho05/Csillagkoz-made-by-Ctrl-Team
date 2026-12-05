@@ -34,7 +34,11 @@ public class Database {
         String createPassengerTable = "CREATE TABLE IF NOT EXISTS passengers ("
                 + "galactic_id TEXT PRIMARY KEY, "
                 + "name TEXT NOT NULL, "
-                + "age INTEGER NOT NULL"
+                + "age INTEGER NOT NULL, "
+                + "guardian_name TEXT, "
+                + "guardian_id TEXT, "
+                + "guardian_phone TEXT, "
+                + "guardian_email TEXT"
                 + ");";
 
         String createTicketTable = "CREATE TABLE IF NOT EXISTS tickets ("

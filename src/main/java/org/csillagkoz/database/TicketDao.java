@@ -58,6 +58,7 @@ public class TicketDao {
     public List<String> getAllBookingsSummary() {
         List<String> bookings = new ArrayList<>();
         String sql = "SELECT t.ticket_id, t.flight_id, f.destination_name, p.name, p.galactic_id, "
+                + "p.guardian_name, p.guardian_id, "
                 + "t.travel_class, t.seat_number, t.final_price, t.booking_date "
                 + "FROM tickets t "
                 + "LEFT JOIN passengers p ON t.galactic_id = p.galactic_id "
@@ -70,8 +71,12 @@ public class TicketDao {
 
             while (rs.next()) {
                 String seat = rs.getString("seat_number") != null ? rs.getString("seat_number") : "-";
+                String guardianName = rs.getString("guardian_name");
+                String guardianInfo = (guardianName != null && !guardianName.isEmpty())
+                        ? " | Képviselő: " + guardianName + " (" + rs.getString("guardian_id") + ")"
+                        : "";
                 String summary = String.format(
-                        "Jegy: %s | Járat: %s (%s) | Utas: %s (%s) | Osztály: %s (Szék: %s) | Ár: %.0f Ft | Dátum: %s",
+                        "Jegy: %s | Járat: %s (%s) | Utas: %s (%s) | Osztály: %s (Szék: %s) | Ár: %.0f Ft | Dátum: %s%s",
                         rs.getString("ticket_id"),
                         rs.getString("flight_id"),
                         rs.getString("destination_name") != null ? rs.getString("destination_name") : "Ismeretlen",
@@ -80,7 +85,8 @@ public class TicketDao {
                         rs.getString("travel_class"),
                         seat,
                         rs.getDouble("final_price"),
-                        rs.getString("booking_date")
+                        rs.getString("booking_date"),
+                        guardianInfo
                 );
                 bookings.add(summary);
             }

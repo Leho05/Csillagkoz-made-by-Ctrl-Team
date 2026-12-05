@@ -23,6 +23,13 @@ public class BookingModel {
     private String email;
     private String phone;
 
+    // Törvényes képviselő adatai (18 év alatti utasnál)
+    private String guardianFullName;
+    private String guardianIdType = "PASSPORT";
+    private String guardianPassportNumber;
+    private String guardianPhone;
+    private String guardianEmail;
+
     // Kosár a több jegy együttes megvásárlásához
     private List<CartItem> cart = new ArrayList<>();
 
@@ -64,6 +71,12 @@ public class BookingModel {
         this.passportNumber = null;
         this.email = null;
         this.phone = null;
+
+        this.guardianFullName = null;
+        this.guardianIdType = "PASSPORT";
+        this.guardianPassportNumber = null;
+        this.guardianPhone = null;
+        this.guardianEmail = null;
     }
     public String getPreviousView() {
         return previousView;
@@ -164,4 +177,19 @@ public class BookingModel {
     public String getSelectedSeat() { return selectedSeat; }
 
     public void setSelectedSeat(String selectedSeat) { this.selectedSeat = selectedSeat; }
+
+    public String getGuardianFullName() { return guardianFullName; }
+    public void setGuardianFullName(String guardianFullName) { this.guardianFullName = guardianFullName; }
+
+    public String getGuardianIdType() { return guardianIdType; }
+    public void setGuardianIdType(String guardianIdType) { this.guardianIdType = guardianIdType; }
+
+    public String getGuardianPassportNumber() { return guardianPassportNumber; }
+    public void setGuardianPassportNumber(String guardianPassportNumber) { this.guardianPassportNumber = guardianPassportNumber; }
+
+    public String getGuardianPhone() { return guardianPhone; }
+    public void setGuardianPhone(String guardianPhone) { this.guardianPhone = guardianPhone; }
+
+    public String getGuardianEmail() { return guardianEmail; }
+    public void setGuardianEmail(String guardianEmail) { this.guardianEmail = guardianEmail; }
 }
