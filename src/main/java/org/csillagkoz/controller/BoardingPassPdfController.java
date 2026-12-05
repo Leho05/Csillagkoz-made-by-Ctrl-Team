@@ -1,6 +1,7 @@
 package org.csillagkoz.controller;
 
 import org.csillagkoz.model.BookingModel;
+import org.csillagkoz.model.CartItem;
 import org.csillagkoz.model.Flight;
 import org.csillagkoz.model.Passenger;
 import org.csillagkoz.model.Ticket;
@@ -16,8 +17,11 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Fancy PDF beszállókártya-generátor a controller csomagban.
@@ -26,11 +30,56 @@ import java.util.Locale;
 public class BoardingPassPdfController {
 
     private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
+    private static final Map<CartItem, ExtraBookingDetails> CART_DETAILS = new IdentityHashMap<>();
+
+    private static final class ExtraBookingDetails {
+        private final String departure;
+        private final String passengerType;
+        private final String email;
+        private final String phone;
+
+        private ExtraBookingDetails(String departure, String passengerType, String email, String phone) {
+            this.departure = departure;
+            this.passengerType = passengerType;
+            this.email = email;
+            this.phone = phone;
+        }
+    }
+
+    public static void rememberCartItemDetails(CartItem item, String departure, String passengerType,
+                                               String email, String phone) {
+        if (item == null) {
+            return;
+        }
+        CART_DETAILS.put(item, new ExtraBookingDetails(departure, passengerType, email, phone));
+    }
+
+    public static void forgetCartItemDetails(CartItem item) {
+        if (item != null) {
+            CART_DETAILS.remove(item);
+        }
+    }
+
+    public static void clearCartItemDetails(Collection<CartItem> items) {
+        if (items == null) {
+            return;
+        }
+        for (CartItem item : items) {
+            CART_DETAILS.remove(item);
+        }
+    }
 
     public File generateBoardingPass(Ticket ticket, BookingModel model, String departureOverride) throws IOException {
+        return generateBoardingPass(ticket, model, departureOverride, null);
+    }
+
+    public File generateBoardingPass(Ticket ticket, BookingModel model, String departureOverride,
+                                     CartItem cartItem) throws IOException {
         if (ticket == null) {
             throw new IllegalArgumentException("A jegy adatai nem lehetnek üresek.");
         }
+
+        ExtraBookingDetails extra = (cartItem != null) ? CART_DETAILS.get(cartItem) : null;
 
         Path outputDir = Paths.get("jegyek");
         Files.createDirectories(outputDir);
@@ -58,11 +107,19 @@ public class BoardingPassPdfController {
 
         // 2. Útvonal és járat blokk
         Flight flight = ticket.getFlight();
-        String departure = safe(departureOverride,
-                model != null ? safe(model.getDeparture(), "Fold (Terra Kozpont)") : "Fold (Terra Kozpont)");
-        String destination = (flight != null && flight.getDestination() != null)
-                ? safe(flight.getDestination().getName(), model != null ? safe(model.getDestination(), "Ismeretlen cel") : "Ismeretlen cel")
-                : (model != null ? safe(model.getDestination(), "Ismeretlen cel") : "Ismeretlen cel");
+        String fallbackDeparture = firstNonBlank(
+                departureOverride,
+                extra != null ? extra.departure : null,
+                model != null ? model.getDeparture() : null
+        );
+        String departure = safe(fallbackDeparture, "Fold (Terra Kozpont)");
+
+        String fallbackDest = firstNonBlank(
+                (flight != null && flight.getDestination() != null) ? flight.getDestination().getName() : null,
+                model != null ? model.getDestination() : null
+        );
+        String destination = safe(fallbackDest, "Ismeretlen cel");
+
         String flightId = (flight != null) ? safe(flight.getFlightId(), "CSK-001") : "CSK-001";
         String depTime = (flight != null && flight.getDepartureTime() != null)
                 ? formatDateTime(flight.getDepartureTime())
@@ -103,10 +160,19 @@ public class BoardingPassPdfController {
         drawBox(sb, 218, 480, 159, 64, "ULOHELY", seatText);
         drawBox(sb, 387, 480, 158, 64, "FIZETETT OSSZEG", priceText);
 
-        // Kapcsolattartási és utastípus sáv
-        String email = (model != null) ? safe(model.getEmail(), "-") : "-";
-        String phone = (model != null) ? safe(model.getPhone(), "-") : "-";
-        String pType = (model != null) ? safe(model.getPassengerType(), "Utas") : "Utas";
+        // Kapcsolattartási és utastípus sáv (kosaras jegyeknél is az extra adatból)
+        String email = safe(firstNonBlank(
+                extra != null ? extra.email : null,
+                model != null ? model.getEmail() : null
+        ), "-");
+        String phone = safe(firstNonBlank(
+                extra != null ? extra.phone : null,
+                model != null ? model.getPhone() : null
+        ), "-");
+        String pType = safe(firstNonBlank(
+                extra != null ? extra.passengerType : null,
+                model != null ? model.getPassengerType() : null
+        ), inferPassengerTypeFromAge(ageVal));
 
         drawBox(sb, 50, 412, 185, 56, "E-MAIL CIM", email);
         drawBox(sb, 245, 412, 150, 56, "TELEFONSZAM", phone);
@@ -212,6 +278,16 @@ public class BoardingPassPdfController {
         }
     }
 
+    private String inferPassengerTypeFromAge(int age) {
+        if (age > 0 && age < 18) {
+            return "Gyermek / Diák";
+        }
+        if (age >= 65) {
+            return "Nyugdíjas";
+        }
+        return "Teljes árú (Felnőtt)";
+    }
+
     private void drawBox(StringBuilder sb, double x, double y, double w, double h, String label, String value) {
         drawFilledRect(sb, x, y, w, h, 1.0, 1.0, 1.0);
         drawStrokedRect(sb, x, y, w, h, 0.9, 0.78, 0.86, 0.93);
@@ -264,6 +340,11 @@ public class BoardingPassPdfController {
             return secondary.trim();
         }
         return null;
+    }
+
+    private String firstNonBlank(String a, String b, String c) {
+        String first = firstNonBlank(a, b);
+        return first != null ? first : firstNonBlank(c, null);
     }
 
     private String truncate(String text, int maxLen) {

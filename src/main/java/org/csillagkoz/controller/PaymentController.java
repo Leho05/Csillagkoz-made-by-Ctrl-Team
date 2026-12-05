@@ -110,6 +110,7 @@ public class PaymentController implements ModelAware {
         }
         CartItem selected = cartListView.getSelectionModel().getSelectedItem();
         if (selected != null) {
+            BoardingPassPdfController.forgetCartItemDetails(selected);
             model.removeFromCart(selected);
             refreshCartView();
         }
@@ -215,12 +216,13 @@ public class PaymentController implements ModelAware {
                         item.getSeatNumber()
                 );
                 try {
-                    generatedPdfs.add(boardingPassPdfController.generateBoardingPass(t, model, departureSnapshot));
+                    generatedPdfs.add(boardingPassPdfController.generateBoardingPass(t, model, departureSnapshot, item));
                 } catch (IOException e) {
                     System.err.println("PDF generálási hiba (" + t.getTicketId() + "): " + e.getMessage());
                 }
             }
 
+            BoardingPassPdfController.clearCartItemDetails(cartSnapshot);
             model.clearCart();
             model.clearCurrentBooking();
             return true;
@@ -270,7 +272,7 @@ public class PaymentController implements ModelAware {
         }
 
         try {
-            generatedPdfs.add(boardingPassPdfController.generateBoardingPass(ticket, model, departureSnapshot));
+            generatedPdfs.add(boardingPassPdfController.generateBoardingPass(ticket, model, departureSnapshot, null));
         } catch (IOException e) {
             System.err.println("PDF generálási hiba (" + ticket.getTicketId() + "): " + e.getMessage());
         }
