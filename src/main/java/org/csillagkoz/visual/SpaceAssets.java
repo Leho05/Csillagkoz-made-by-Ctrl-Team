@@ -49,6 +49,13 @@ public final class SpaceAssets {
 
     public Image destination(String name) {
         Image found = image("destination." + normalize(name));
+        if (found == null && name != null) {
+            String withoutParens = name.replaceAll("\\s*\\([^)]*\\)", "");
+            found = image("destination." + normalize(withoutParens));
+            if (found == null && normalize(name).contains("hold")) {
+                found = image("destination.hold");
+            }
+        }
         return found == null ? image("unknown") : found;
     }
 

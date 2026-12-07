@@ -34,10 +34,19 @@ final class SpaceView extends StackPane implements AutoCloseable {
         getStyleClass().add("space-shell");
         boolean booking = find(original, "departureComboBox", ComboBox.class) != null;
         boolean personal = find(original, "lastNameField", javafx.scene.control.TextField.class) != null;
+        boolean login = find(original, "usernameField", javafx.scene.control.TextField.class) != null;
+        boolean payment = find(original, "cardNumberField", javafx.scene.control.TextField.class) != null;
+        boolean admin = find(original, "bookingsListView", javafx.scene.control.ListView.class) != null;
         backdrop = new SpaceBackdrop(theme.assets, !booking);
         BorderPane layout = new BorderPane();
         layout.getStyleClass().add("space-layout");
-        layout.setTop(header(theme, booking ? "01  /  UTAZÁS" : personal ? "03  /  UTASADATOK" : "02  /  KABIN"));
+        String stepTitle = booking ? "01  /  UTAZÁS"
+                : personal ? "03  /  UTASADATOK"
+                : login ? "BEJELENTKEZÉS"
+                : payment ? "04  /  FIZETÉS"
+                : admin ? "ADMINISZTRÁCIÓ"
+                : "02  /  KABIN";
+        layout.setTop(header(theme, stepTitle));
         styleOriginal(original);
         ScrollPane form = scroll(original, true);
         form.setId("visualFormScroll");
@@ -53,14 +62,18 @@ final class SpaceView extends StackPane implements AutoCloseable {
         } else if (personal) {
             ticket = new TicketPreview(original, theme);
             left.getChildren().add(ticket);
-            right.getChildren().add(illustration("Te:", "",
-                    theme.assets.passenger(theme.passengerType), 210, 330));
-        } else {
+            if (theme.passengerType != null && !theme.passengerType.trim().isEmpty()) {
+                right.getChildren().add(illustration("Te:", "",
+                        theme.assets.passenger(theme.passengerType), 210, 330));
+            }
+        } else if (!login && !payment && !admin) {
             left.getChildren().addAll(
                     illustration("KIVÁLASZTOTT KABIN", cabinCaption(theme.cabin), theme.assets.image("cabin." + theme.cabin), 230, 155),
                     illustration("ÚTI CÉL", display(theme.destination, "Válassz úti célt"), theme.assets.destination(theme.destination), 135, 135));
-            right.getChildren().add(illustration("Te:", "",
-                    theme.assets.passenger(theme.passengerType), 190, 300));
+            if (theme.passengerType != null && !theme.passengerType.trim().isEmpty()) {
+                right.getChildren().add(illustration("Te:", "",
+                        theme.assets.passenger(theme.passengerType), 190, 300));
+            }
         }
         ScrollPane leftScroll = scroll(left, false);
         ScrollPane rightScroll = scroll(right, false);
@@ -104,6 +117,8 @@ final class SpaceView extends StackPane implements AutoCloseable {
         Illustration departure = illustration("INDULÁS", "Válassz indulási helyet", theme.assets.destination(null), 185, 185);
         Illustration destination = illustration("ÉRKEZÉS", "Melyik világ vár rád?", theme.assets.destination(null), 185, 185);
         Illustration passenger = illustration("Te:", "", theme.assets.passenger(theme.passengerType), 108, 150);
+        passenger.setVisible(theme.passengerType != null && !theme.passengerType.trim().isEmpty());
+        passenger.setManaged(passenger.isVisible());
         Illustration cabin = illustration("AZ UTAZÁSOD", "Válassz kabinosztályt", theme.assets.image("cabin.default"), 205, 125);
         departure.setId("visualDeparture"); destination.setId("visualDestination");
         route = new SpaceRoute(theme.assets.image("route"), departure.image, destination.image);
@@ -125,7 +140,12 @@ final class SpaceView extends StackPane implements AutoCloseable {
         });
         observe(type.valueProperty(), value -> {
             theme.passengerType = value;
-            passenger.update(theme.assets.passenger(value), "");
+            boolean hasType = value != null && !value.trim().isEmpty();
+            passenger.setVisible(hasType);
+            passenger.setManaged(hasType);
+            if (hasType) {
+                passenger.update(theme.assets.passenger(value), "");
+            }
         });
         String[][] choices = {{"economyRadioButton", "ECONOMY"}, {"businessRadioButton", "BUSINESS"}, {"firstClassRadioButton", "FIRST_CLASS"}};
         java.util.Map<javafx.scene.control.Toggle, String> cabinChoices = new java.util.HashMap<>();
@@ -194,6 +214,13 @@ final class SpaceView extends StackPane implements AutoCloseable {
             VBox box = (VBox) original;
             box.setSpacing(7);
             box.setPadding(new Insets(14, 16, 14, 16));
+        } else if (original instanceof StackPane) {
+            boolean hasReportBtn = find(original, "errorReportButton", Button.class) != null;
+            for (Node child : original.getChildrenUnmodifiable()) {
+                if (child instanceof VBox) {
+                    ((VBox) child).setPadding(new Insets(18, 20, hasReportBtn ? 56 : 18, 20));
+                }
+            }
         }
         styleChildren(original);
         VBox radios = find(original, "radioContainer", VBox.class);
@@ -222,7 +249,13 @@ final class SpaceView extends StackPane implements AutoCloseable {
                 } else {
                     label.setStyle(label.getStyle().replace("#666666", "#a8b9ce"));
                     label.setWrapText(true);
-                    label.setMaxWidth(320);
+                    if (!(parent instanceof HBox)) {
+                        label.setMaxWidth(360);
+                        if (parent instanceof VBox && ((VBox) parent).getAlignment() == Pos.CENTER) {
+                            label.setAlignment(Pos.CENTER);
+                            label.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+                        }
+                    }
                 }
             }
             if (node instanceof HBox) {
@@ -314,12 +347,20 @@ final class SpaceView extends StackPane implements AutoCloseable {
                 compactImages(left, narrow);
                 compactImages(right, narrow);
             }
+            adjustFormSpacing(centre, w, h);
             if (w >= 860) {
-                double centreWidth = route == null ? Math.min(440, w * .435)
-                        : Math.min(440, Math.max(350, w * .36));
-                double sideWidth = (w - centreWidth - 72) / 2;
+                boolean isAdmin = centre instanceof ScrollPane
+                        && find((Parent) ((ScrollPane) centre).getContent(), "bookingsListView", javafx.scene.control.ListView.class) != null;
+                double centreWidth = isAdmin ? Math.min(820, w * .68)
+                        : route == null ? Math.min(480, Math.max(380, w * .40))
+                        : Math.min(460, Math.max(360, w * .38));
+                double sideWidth = Math.max(0, (w - centreWidth - 72) / 2);
                 left.resizeRelocate(16, 6, sideWidth, h - 12);
-                centre.resizeRelocate(sideWidth + 36, 6, centreWidth, h - 12);
+                double availH = Math.max(240, h - 12);
+                double prefH = centre.prefHeight(centreWidth) + 12;
+                double cardH = route == null ? Math.min(availH, Math.max(300, prefH)) : availH;
+                double cardY = 6 + (availH - cardH) / 2;
+                centre.resizeRelocate(sideWidth + 36, cardY, centreWidth, cardH);
                 right.resizeRelocate(sideWidth + centreWidth + 56, 6, sideWidth, h - 12);
             } else {
                 double formHeight = Math.max(240, h * .64);
@@ -343,7 +384,7 @@ final class SpaceView extends StackPane implements AutoCloseable {
                 route.requestLayout();
                 route.layout();
                 if (!narrow) {
-                    double centreWidth = Math.min(440, Math.max(350, w * .36));
+                    double centreWidth = Math.min(460, Math.max(360, w * .38));
                     double centreX = (w - centreWidth) / 2;
                     double top = Math.min(Math.max(6, h - 220), route.formTop(centreX, centreWidth));
                     centre.resizeRelocate(centreX, top, centreWidth, Math.max(180, h - top - 6));
@@ -352,6 +393,12 @@ final class SpaceView extends StackPane implements AutoCloseable {
         }
         @Override protected double computeMinWidth(double height) { return 0; }
         @Override protected double computeMinHeight(double width) { return 0; }
+        private static void adjustFormSpacing(Node centre, double width, double height) {
+            if (!(centre instanceof ScrollPane)) return;
+            ScrollPane scroll = (ScrollPane) centre;
+            double fontSize = Math.max(13.0, Math.min(15.0, 12.0 + width * 0.0018));
+            scroll.setStyle(String.format(java.util.Locale.ROOT, "-fx-font-size: %.1fpx;", fontSize));
+        }
         private static void compactImages(Node node, boolean compact) {
             if (node instanceof Illustration) ((Illustration) node).setCompact(compact);
             else if (node instanceof ScrollPane) compactImages(((ScrollPane) node).getContent(), compact);
