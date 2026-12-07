@@ -233,8 +233,11 @@ final class SpaceView extends StackPane implements AutoCloseable {
     private void styleChildren(Parent parent) {
         for (Node node : parent.getChildrenUnmodifiable()) {
             if (node instanceof Button) {
-                ((Button) node).setWrapText(true);
-                ((Button) node).setMinHeight(Region.USE_PREF_SIZE);
+                Button btn = (Button) node;
+                btn.setWrapText(true);
+                btn.setAlignment(Pos.CENTER);
+                btn.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+                btn.setMinHeight(Region.USE_PREF_SIZE);
             }
             if (node instanceof Label) {
                 Label label = (Label) node;
