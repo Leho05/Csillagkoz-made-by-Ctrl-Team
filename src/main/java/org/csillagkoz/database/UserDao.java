@@ -18,26 +18,27 @@ public class UserDao {
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    User user = new User(
-                            rs.getString("username"),
-                            rs.getString("password"),
-                            rs.getString("role")
-                    );
-                    user.setLastName(rs.getString("last_name"));
-                    user.setFirstName(rs.getString("first_name"));
-                    user.setBirthDate(rs.getString("birth_date"));
-                    user.setIdType(rs.getString("id_type"));
-                    user.setPassportNumber(rs.getString("passport_number"));
-                    user.setEmail(rs.getString("email"));
-                    user.setPhone(rs.getString("phone"));
-                    user.setCardHolder(rs.getString("card_holder"));
-                    user.setCardNumber(rs.getString("card_number"));
-                    user.setCardExpiry(rs.getString("card_expiry"));
-                    return user;
+                    return mapUserFromResultSet(rs, true);
                 }
             }
         }
         return null; // Hibás felhasználónév vagy jelszó
+    }
+
+    private User mapUserFromResultSet(ResultSet rs, boolean includePassword) throws SQLException {
+        String password = includePassword ? rs.getString("password") : "";
+        User user = new User(rs.getString("username"), password, rs.getString("role"));
+        user.setLastName(rs.getString("last_name"));
+        user.setFirstName(rs.getString("first_name"));
+        user.setBirthDate(rs.getString("birth_date"));
+        user.setIdType(rs.getString("id_type"));
+        user.setPassportNumber(rs.getString("passport_number"));
+        user.setEmail(rs.getString("email"));
+        user.setPhone(rs.getString("phone"));
+        user.setCardHolder(rs.getString("card_holder"));
+        user.setCardNumber(rs.getString("card_number"));
+        user.setCardExpiry(rs.getString("card_expiry"));
+        return user;
     }
 
     // Új felhasználó regisztrációja (alapból USER jogosultsággal)
@@ -84,15 +85,17 @@ public class UserDao {
         }
     }
 
-    // Összes felhasználó lekérése (admin felülethez)
+    // Összes felhasználó lekérése (admin felülethez, mentett adatokkal együtt)
     public List<User> getAllUsers() throws SQLException {
         List<User> users = new ArrayList<>();
-        String sql = "SELECT username, role FROM users ORDER BY username;";
+        String sql = "SELECT username, role, last_name, first_name, birth_date, id_type, "
+                + "passport_number, email, phone, card_holder, card_number, card_expiry "
+                + "FROM users ORDER BY username;";
         try (Connection conn = Database.getConnection();
              Statement stmt = conn.createStatement();
              ResultSet rs = stmt.executeQuery(sql)) {
             while (rs.next()) {
-                users.add(new User(rs.getString("username"), "", rs.getString("role")));
+                users.add(mapUserFromResultSet(rs, false));
             }
         }
         return users;

@@ -38,6 +38,7 @@ public class AdminController {
 
     private SelectionType activeSelection = SelectionType.NONE;
     private boolean updatingSelection = false;
+    private final java.util.Map<String, User> loadedUsers = new java.util.HashMap<>();
 
     @FXML
     private void handleOpenErrorReport() {
@@ -72,6 +73,11 @@ public class AdminController {
             usersListView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
                 if (!updatingSelection && newVal != null) {
                     selectCategory(SelectionType.USER);
+                }
+            });
+            usersListView.setOnMouseClicked(event -> {
+                if (event.getClickCount() == 2) {
+                    showSelectedUserDetails();
                 }
             });
         }
@@ -134,13 +140,15 @@ public class AdminController {
             e.printStackTrace();
         }
 
-        // 3. Felhasználói fiókok betöltése
+        // 3. Felhasználói fiókok betöltése (mentett adatokkal együtt)
         if (usersListView != null) {
             usersListView.getItems().clear();
+            loadedUsers.clear();
             try {
                 List<User> users = userDao.getAllUsers();
                 for (User u : users) {
-                    usersListView.getItems().add(u.getUsername() + " (" + u.getRole() + ")");
+                    loadedUsers.put(u.getUsername(), u);
+                    usersListView.getItems().add(formatUserSummary(u));
                 }
             } catch (SQLException e) {
                 usersListView.getItems().add("Hiba a fiókok betöltésekor: " + e.getMessage());
@@ -255,6 +263,73 @@ public class AdminController {
         alert.setHeaderText(null);
         alert.setContentText(content);
         alert.showAndWait();
+    }
+
+    private String formatUserSummary(User u) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(u.getUsername()).append(" (").append(u.getRole()).append(")");
+        if (u.hasPersonalData()) {
+            sb.append(" | ").append(u.getLastName()).append(" ").append(u.getFirstName());
+            if (u.getPassportNumber() != null && !u.getPassportNumber().isEmpty()) {
+                sb.append(" | Okmány: ").append(u.getPassportNumber());
+            }
+            if (u.getEmail() != null && !u.getEmail().isEmpty()) {
+                sb.append(" | ").append(u.getEmail());
+            }
+            if (u.getPhone() != null && !u.getPhone().isEmpty()) {
+                sb.append(" | ").append(u.getPhone());
+            }
+        } else {
+            sb.append(" | Nincs mentett személyes adat");
+        }
+        if (u.hasCardData()) {
+            String num = u.getCardNumber();
+            String last4 = (num != null && num.length() >= 4) ? num.substring(num.length() - 4) : "****";
+            sb.append(" | Kártya: **** ").append(last4);
+        }
+        return sb.toString();
+    }
+
+    private void showSelectedUserDetails() {
+        String selected = usersListView.getSelectionModel().getSelectedItem();
+        if (selected == null || !selected.contains(" (")) {
+            return;
+        }
+        String username = selected.split(" \\(")[0];
+        User u = loadedUsers.get(username);
+        if (u == null) {
+            return;
+        }
+
+        StringBuilder details = new StringBuilder();
+        details.append("Felhasználónév: ").append(u.getUsername()).append(" (").append(u.getRole()).append(")\n\n");
+        if (u.hasPersonalData()) {
+            details.append("Név: ").append(u.getLastName()).append(" ").append(u.getFirstName()).append("\n");
+            details.append("Születési dátum: ").append(nvl(u.getBirthDate())).append("\n");
+            details.append("Okmány (").append(nvl(u.getIdType())).append("): ").append(nvl(u.getPassportNumber())).append("\n");
+            details.append("E-mail: ").append(nvl(u.getEmail())).append("\n");
+            details.append("Telefon: ").append(nvl(u.getPhone())).append("\n");
+        } else {
+            details.append("Személyes adatok: nincsenek elmentve\n");
+        }
+        if (u.hasCardData()) {
+            String num = u.getCardNumber();
+            String last4 = (num != null && num.length() >= 4) ? num.substring(num.length() - 4) : "****";
+            details.append("\nMentett kártya: ").append(u.getCardHolder())
+                    .append(" (**** ").append(last4).append(", lejárat: ").append(nvl(u.getCardExpiry())).append(")");
+        } else {
+            details.append("\nMentett kártya: nincs");
+        }
+
+        Alert info = new Alert(Alert.AlertType.INFORMATION);
+        info.setTitle("Felhasználó adatai");
+        info.setHeaderText(u.getUsername() + " profiladatai");
+        info.setContentText(details.toString());
+        info.showAndWait();
+    }
+
+    private String nvl(String value) {
+        return (value != null && !value.isEmpty()) ? value : "-";
     }
 
     @FXML
