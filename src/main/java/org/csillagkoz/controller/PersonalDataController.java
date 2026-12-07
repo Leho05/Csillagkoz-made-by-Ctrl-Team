@@ -383,8 +383,18 @@ public class PersonalDataController implements ModelAware {
             }
             String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
             double price = calculateFinalPrice();
+            CartItem cartItem = new CartItem(flight, passenger, travelClass, model.getSelectedSeat(), price);
 
-            model.addToCart(new CartItem(flight, passenger, travelClass, model.getSelectedSeat(), price));
+            // Eltároljuk a kosárelemhez tartozó extra adatokat a clearCurrentBooking() előtt
+            BoardingPassPdfController.rememberCartItemDetails(
+                    cartItem,
+                    model.getDeparture(),
+                    model.getPassengerType(),
+                    model.getEmail(),
+                    model.getPhone()
+            );
+
+            model.addToCart(cartItem);
             model.clearCurrentBooking();
 
             App.setRoot("ticket-booking", "Csillagköz - Jegyfoglalás");
