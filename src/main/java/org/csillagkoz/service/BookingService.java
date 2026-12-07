@@ -116,6 +116,9 @@ public class BookingService {
             try {
                 //Utas rögzítése az adatbázisban
                 passengerDao.saveOrUpdatePassenger(connection, passenger);
+                if (ticket.getUsername() == null && SessionManager.getCurrentUser() != null) {
+                    ticket.setUsername(SessionManager.getCurrentUser().getUsername());
+                }
                 ticketDao.saveTicket(connection, ticket);
 
                 // Szabad helyek csökkentése a járaton
@@ -172,6 +175,9 @@ public class BookingService {
 
                     String ticketId = "TKT-" + System.currentTimeMillis() + "-" + index;
                     Ticket ticket = new Ticket(ticketId, passenger, flight, item.getTravelClass(), item.getPrice(), item.getSeatNumber());
+                    if (SessionManager.getCurrentUser() != null) {
+                        ticket.setUsername(SessionManager.getCurrentUser().getUsername());
+                    }
                     ticketDao.saveTicket(connection, ticket);
 
                     if (!flight.bookSeat()) {

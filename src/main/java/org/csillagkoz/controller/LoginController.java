@@ -2,6 +2,8 @@ package org.csillagkoz.controller;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.DateCell;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
@@ -13,6 +15,8 @@ import org.csillagkoz.service.SessionManager;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.Period;
 
 public class LoginController {
 
@@ -24,16 +28,42 @@ public class LoginController {
 
     @FXML private VBox choiceBox;
     @FXML private VBox credentialsBox;
+    @FXML private VBox registerFieldsBox;
     @FXML private Label subtitleLabel;
     @FXML private Label modeTitleLabel;
     @FXML private TextField usernameField;
     @FXML private PasswordField passwordField;
+    @FXML private TextField regLastNameField;
+    @FXML private TextField regFirstNameField;
+    @FXML private DatePicker regBirthDatePicker;
     @FXML private Label errorLabel;
     @FXML private Button submitButton;
     @FXML private Button errorReportButton;
 
     private final UserDao userDao = new UserDao();
     private AuthMode currentMode = AuthMode.USER_LOGIN;
+
+    @FXML
+    private void initialize() {
+        if (regBirthDatePicker != null) {
+            regBirthDatePicker.setDayCellFactory(picker -> new DateCell() {
+                @Override
+                public void updateItem(LocalDate date, boolean empty) {
+                    super.updateItem(date, empty);
+                    if (empty || date == null) {
+                        setDisable(false);
+                        setStyle("");
+                    } else if (date.isAfter(LocalDate.now())) {
+                        setDisable(true);
+                        setStyle("-fx-background-color: #ffcccc;");
+                    } else {
+                        setDisable(false);
+                        setStyle("");
+                    }
+                }
+            });
+        }
+    }
 
     @FXML
     private void handleOpenErrorReport() {
@@ -63,7 +93,7 @@ public class LoginController {
     private void showRegister() {
         switchToForm(AuthMode.REGISTER,
                 "Új fiók regisztrációja",
-                "Hozzon létre egy új felhasználói fiókot.",
+                "Regisztráció csak 18 év felett lehetséges.",
                 "Regisztráció");
     }
 
@@ -98,6 +128,12 @@ public class LoginController {
         modeTitleLabel.setText(title);
         subtitleLabel.setText(subtitle);
         submitButton.setText(buttonText);
+
+        boolean isRegister = (mode == AuthMode.REGISTER);
+        if (registerFieldsBox != null) {
+            registerFieldsBox.setVisible(isRegister);
+            registerFieldsBox.setManaged(isRegister);
+        }
 
         choiceBox.setVisible(false);
         choiceBox.setManaged(false);
@@ -143,16 +179,35 @@ public class LoginController {
     private void handleRegister() {
         String username = usernameField.getText().trim();
         String password = passwordField.getText().trim();
+        String lastName = regLastNameField != null ? regLastNameField.getText().trim() : "";
+        String firstName = regFirstNameField != null ? regFirstNameField.getText().trim() : "";
+        LocalDate birthDate = regBirthDatePicker != null ? regBirthDatePicker.getValue() : null;
 
-        if (username.isEmpty() || password.isEmpty()) {
-            showError("A regisztrációhoz töltsd ki a mezőket!");
+        if (username.isEmpty() || password.isEmpty() || lastName.isEmpty() || firstName.isEmpty() || birthDate == null) {
+            showError("A felhasználónév, jelszó, név és születési dátum kötelező!");
             return;
         }
 
+        if (!isValidNameFormat(lastName) || !isValidNameFormat(firstName)) {
+            showError("A vezetéknév és keresztnév nagybetűvel kezdődjön (pl. Kovács János)!");
+            return;
+        }
+
+        int age = Period.between(birthDate, LocalDate.now()).getYears();
+        if (age < 18) {
+            showError("Regisztráció csak 18 év felett lehetséges!");
+            return;
+        }
+
+        User newUser = new User(username, password, "USER");
+        newUser.setLastName(lastName);
+        newUser.setFirstName(firstName);
+        newUser.setBirthDate(birthDate.toString());
+
         try {
-            boolean success = userDao.registerUser(username, password);
+            boolean success = userDao.registerUser(newUser);
             if (success) {
-                SessionManager.login(new User(username, password, "USER"));
+                SessionManager.login(newUser);
                 goToMainPage();
             } else {
                 showError("Ez a felhasználónév már foglalt!");
@@ -161,6 +216,20 @@ public class LoginController {
             showError("Adatbázis hiba a regisztráció során!");
             e.printStackTrace();
         }
+    }
+
+    private boolean isValidNameFormat(String name) {
+        if (name == null || name.trim().isEmpty()) return false;
+        String trimmed = name.trim();
+        if (!trimmed.matches("^[\\p{L}\\s-]+$")) return false;
+        for (String word : trimmed.split("[\\s-]+")) {
+            if (word.isEmpty()) continue;
+            if (!Character.isUpperCase(word.charAt(0))) return false;
+            for (int i = 1; i < word.length(); i++) {
+                if (!Character.isLowerCase(word.charAt(i))) return false;
+            }
+        }
+        return true;
     }
 
     @FXML
@@ -181,11 +250,15 @@ public class LoginController {
     private void clearForm() {
         usernameField.clear();
         passwordField.clear();
+        if (regLastNameField != null) regLastNameField.clear();
+        if (regFirstNameField != null) regFirstNameField.clear();
+        if (regBirthDatePicker != null) regBirthDatePicker.setValue(null);
         errorLabel.setVisible(false);
         errorLabel.setManaged(false);
     }
 
     private void showError(String message) {
+        errorLabel.setStyle("-fx-text-fill: #ff4d4d; -fx-font-weight: bold;");
         errorLabel.setText(message);
         errorLabel.setVisible(true);
         errorLabel.setManaged(true);

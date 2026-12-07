@@ -43,11 +43,24 @@ public class UserDao {
 
     // Új felhasználó regisztrációja (alapból USER jogosultsággal)
     public boolean registerUser(String username, String password) throws SQLException {
-        String sql = "INSERT INTO users (username, password, role) VALUES (?, ?, 'USER')";
+        return registerUser(new User(username, password, "USER"));
+    }
+
+    // Új felhasználó regisztrációja személyes adatokkal együtt
+    public boolean registerUser(User user) throws SQLException {
+        String sql = "INSERT INTO users (username, password, role, last_name, first_name, birth_date, "
+                + "id_type, passport_number, email, phone) VALUES (?, ?, 'USER', ?, ?, ?, ?, ?, ?, ?)";
         try (Connection conn = Database.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, username);
-            pstmt.setString(2, password);
+            pstmt.setString(1, user.getUsername());
+            pstmt.setString(2, user.getPassword());
+            pstmt.setString(3, user.getLastName());
+            pstmt.setString(4, user.getFirstName());
+            pstmt.setString(5, user.getBirthDate());
+            pstmt.setString(6, user.getIdType());
+            pstmt.setString(7, user.getPassportNumber());
+            pstmt.setString(8, user.getEmail());
+            pstmt.setString(9, user.getPhone());
             pstmt.executeUpdate();
             return true;
         } catch (SQLException e) {

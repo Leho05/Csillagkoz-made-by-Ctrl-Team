@@ -191,6 +191,20 @@ public class PaymentController implements ModelAware {
     private boolean saveBooking() {
         // Ha a kosárban vannak jegyek, az egész kosarat egyetlen tranzakcióban mentjük el
         if (model != null && !model.getCart().isEmpty()) {
+            for (CartItem item : model.getCart()) {
+                Passenger p = item.getPassenger();
+                if (p != null && p.isMinor()) {
+                    String destName = (item.getFlight() != null && item.getFlight().getDestination() != null)
+                            ? item.getFlight().getDestination().getName()
+                            : null;
+                    boolean hasCompanion = model.findAdultCompanionInCart(destName) != null;
+                    boolean hasGuardianContacts = p.getGuardianEmail() != null && !p.getGuardianEmail().isEmpty();
+                    if (!hasCompanion && !hasGuardianContacts) {
+                        showError("Kiskorú utas (" + p.getName() + ") nem foglalhat felnőtt kísérő vagy törvényes képviselő nélkül!");
+                        return false;
+                    }
+                }
+            }
             if (!bookingService.processCartBooking(model.getCart())) {
                 showError("Nem sikerült rögzíteni a kosárban lévő foglalásokat az adatbázisban!");
                 return false;

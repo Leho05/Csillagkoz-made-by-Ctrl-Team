@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.Separator?>
@@ -51,6 +52,13 @@
 
             <TextField fx:id="usernameField" onAction="#handleSubmit" promptText="Felhasználónév" />
             <PasswordField fx:id="passwordField" onAction="#handleSubmit" promptText="Jelszó" />
+
+            <!-- Csak regisztrációnál megjelenő extra mezők -->
+            <VBox fx:id="registerFieldsBox" spacing="8.0" visible="false" managed="false">
+                <TextField fx:id="regLastNameField" promptText="Vezetéknév (pl. Kovács)" />
+                <TextField fx:id="regFirstNameField" promptText="Keresztnév (pl. János)" />
+                <DatePicker fx:id="regBirthDatePicker" promptText="Születési dátum" maxWidth="Infinity" editable="true" />
+            </VBox>
 
             <Label fx:id="errorLabel" textFill="RED" visible="false" managed="false" wrapText="true" />
 

@@ -55,6 +55,21 @@ public class BookingModel {
         return total;
     }
 
+    public Passenger findAdultCompanionInCart(String destinationName) {
+        if (destinationName == null) {
+            return null;
+        }
+        for (CartItem item : cart) {
+            if (item.getFlight() != null && item.getFlight().getDestination() != null
+                    && destinationName.equalsIgnoreCase(item.getFlight().getDestination().getName())
+                    && item.getPassenger() != null
+                    && !item.getPassenger().isMinor()) {
+                return item.getPassenger();
+            }
+        }
+        return null;
+    }
+
     public void clearCurrentBooking() {
         this.previousView = "ticket-booking";
 

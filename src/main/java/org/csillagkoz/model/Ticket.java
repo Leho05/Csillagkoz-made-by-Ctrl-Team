@@ -13,6 +13,7 @@ public class Ticket {
     private double finalPrice;       // Végső kiszámított ár (kedvezményekkel)
     private LocalDateTime bookingDate;// Vásárlás/Foglalás dátuma
     private String seatNumber;
+    private String username;         // Vásárló fiókja (null, ha vendég)
 
     public Ticket(String ticketId, Passenger passenger, Flight flight, String travelClass, double finalPrice, String seatNumber) {
         this.ticketId = ticketId;
@@ -57,6 +58,14 @@ public class Ticket {
     public String getSeatNumber() {
 
         return seatNumber;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     @Override

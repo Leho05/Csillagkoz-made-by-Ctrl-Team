@@ -7,7 +7,9 @@ import javafx.util.Callback;
 import org.csillagkoz.App;
 import org.csillagkoz.model.BookingModel;
 import org.csillagkoz.database.FlightDao;
+import org.csillagkoz.database.TicketDao;
 import org.csillagkoz.model.Flight;
+import org.csillagkoz.model.User;
 import org.csillagkoz.service.SessionManager;
 
 import java.io.IOException;
@@ -100,6 +102,60 @@ public class TicketBookingController implements ModelAware {
             }
         }
     }
+
+    @FXML
+    private void handleOpenMyTickets() {
+        User currentUser = SessionManager.getCurrentUser();
+        if (currentUser == null) {
+            return;
+        }
+
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Jegyeim");
+        dialog.setHeaderText(currentUser.getUsername() + " lefoglalt jegyei");
+
+        ListView<String> listView = new ListView<>();
+        listView.setPrefWidth(680);
+        listView.setPrefHeight(260);
+        refreshMyTicketsList(listView, currentUser.getUsername());
+
+        Button cancelTicketBtn = new Button("Kijelölt jegy lemondása");
+        cancelTicketBtn.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-font-weight: bold;");
+        cancelTicketBtn.setOnAction(e -> {
+            String selected = listView.getSelectionModel().getSelectedItem();
+            if (selected == null || !selected.startsWith("Jegy: ") || !selected.contains(" |")) {
+                return;
+            }
+            String ticketId = selected.substring("Jegy: ".length(), selected.indexOf(" |")).trim();
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Biztosan lemondod a(z) '" + ticketId + "' jegyet?",
+                    ButtonType.OK, ButtonType.CANCEL);
+            confirm.setHeaderText("Jegy lemondása");
+            if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                try {
+                    ticketDao.deleteTicket(ticketId);
+                    refreshMyTicketsList(listView, currentUser.getUsername());
+                } catch (SQLException ex) {
+                    new Alert(Alert.AlertType.ERROR, "Nem sikerült lemondani a jegyet: " + ex.getMessage()).showAndWait();
+                }
+            }
+        });
+
+        VBox content = new VBox(10, listView, cancelTicketBtn);
+        dialog.getDialogPane().setContent(content);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.showAndWait();
+    }
+
+    private void refreshMyTicketsList(ListView<String> listView, String username) {
+        listView.getItems().clear();
+        List<String> tickets = ticketDao.getTicketsByUsername(username);
+        if (tickets.isEmpty()) {
+            listView.getItems().add("Még nincs egyetlen megvásárolt jegyed sem.");
+        } else {
+            listView.getItems().addAll(tickets);
+        }
+    }
     @FXML
     private void handleBackToLogin() {
         try {
@@ -119,6 +175,9 @@ public class TicketBookingController implements ModelAware {
 
     @FXML
     private Button cartButton;
+
+    @FXML
+    private Button myTicketsButton;
 
     @FXML
     private ComboBox<String> destinationComboBox;
@@ -162,12 +221,18 @@ public class TicketBookingController implements ModelAware {
     private RadioButton firstClassRadioButton;
 
     private final FlightDao flightDao = new FlightDao();
+    private final TicketDao ticketDao = new TicketDao();
 
     public void initialize() {
         if (adminButton != null) {
             boolean isAdmin = SessionManager.isAdmin();
             adminButton.setVisible(isAdmin);
             adminButton.setManaged(isAdmin); // Ha nem admin, a helyet sem foglalja a képernyőn
+        }
+        if (myTicketsButton != null) {
+            boolean isLoggedIn = SessionManager.getCurrentUser() != null;
+            myTicketsButton.setVisible(isLoggedIn);
+            myTicketsButton.setManaged(isLoggedIn);
         }
         // --- ComboBoxok feltöltése ---
         if (departureComboBox != null) {

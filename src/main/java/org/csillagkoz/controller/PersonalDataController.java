@@ -6,7 +6,6 @@ import javafx.geometry.Side;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
@@ -82,8 +81,6 @@ public class PersonalDataController implements ModelAware {
     private Label firstNameErrorLabel;
 
     @FXML
-    private ComboBox<Integer> birthYearComboBox;
-    @FXML
     private DatePicker birthDatePicker;
     @FXML
     private Label birthDateErrorLabel;
@@ -110,30 +107,8 @@ public class PersonalDataController implements ModelAware {
 
     @FXML
     private void initialize() {
-        if (birthYearComboBox != null) {
-            int currentYear = LocalDate.now().getYear();
-            for (int y = currentYear; y >= 1920; y--) {
-                birthYearComboBox.getItems().add(y);
-            }
-            birthYearComboBox.valueProperty().addListener((obs, oldYear, newYear) -> {
-                if (newYear != null && birthDatePicker != null) {
-                    LocalDate current = birthDatePicker.getValue();
-                    int month = (current != null) ? current.getMonthValue() : 1;
-                    int day = (current != null) ? Math.min(current.getDayOfMonth(), LocalDate.of(newYear, month, 1).lengthOfMonth()) : 1;
-                    LocalDate updated = LocalDate.of(newYear, month, day);
-                    if (!updated.equals(current)) {
-                        birthDatePicker.setValue(updated);
-                    }
-                }
-            });
-        }
-
         if (birthDatePicker != null) {
-            birthDatePicker.valueProperty().addListener((obs, oldDate, newDate) -> {
-                if (newDate != null && birthYearComboBox != null && !Integer.valueOf(newDate.getYear()).equals(birthYearComboBox.getValue())) {
-                    birthYearComboBox.setValue(newDate.getYear());
-                }
-            });
+            birthDatePicker.valueProperty().addListener((obs, oldDate, newDate) -> updateMinorFieldHints());
 
             birthDatePicker.setDayCellFactory(picker -> new DateCell() {
                 @Override
@@ -226,6 +201,16 @@ public class PersonalDataController implements ModelAware {
         }
     }
 
+    private void updateMinorFieldHints() {
+        boolean minor = isUnder18();
+        if (emailField != null) {
+            emailField.setPromptText(minor ? "Opcionális (18 év alatt)" : "pelda@email.com");
+        }
+        if (phoneField != null) {
+            phoneField.setPromptText(minor ? "Opcionális (18 év alatt)" : "+36 30 123 4567");
+        }
+    }
+
     private boolean isUnder18() {
         if (birthDatePicker == null || birthDatePicker.getValue() == null) {
             return false;
@@ -268,14 +253,20 @@ public class PersonalDataController implements ModelAware {
         }
 
         if (isUnder18()) {
-            try {
-                GuardianDataController.addToCartAfterGuardian = true;
-                App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
-            } catch (IOException e) {
-                System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
-                e.printStackTrace();
+            Passenger companion = model.findAdultCompanionInCart(model.getDestination());
+            if (companion != null) {
+                model.setGuardianFullName(companion.getName());
+                model.setGuardianPassportNumber(companion.getGalacticId());
+            } else {
+                try {
+                    GuardianDataController.addToCartAfterGuardian = true;
+                    App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
+                } catch (IOException e) {
+                    System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
+                    e.printStackTrace();
+                }
+                return;
             }
-            return;
         }
 
         try {
@@ -288,6 +279,10 @@ public class PersonalDataController implements ModelAware {
             String fullName = (model.getLastName() + " " + model.getFirstName()).trim();
             int age = Period.between(model.getBirthDate(), LocalDate.now()).getYears();
             Passenger passenger = new Passenger(fullName, model.getPassportNumber(), age);
+            if (passenger.isMinor() && model.getGuardianFullName() != null) {
+                passenger.setGuardianName(model.getGuardianFullName());
+                passenger.setGuardianId(model.getGuardianPassportNumber());
+            }
             String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
             double price = calculateFinalPrice();
 
@@ -308,14 +303,20 @@ public class PersonalDataController implements ModelAware {
         }
 
         if (isUnder18()) {
-            try {
-                GuardianDataController.addToCartAfterGuardian = false;
-                App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
-            } catch (IOException e) {
-                System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
-                e.printStackTrace();
+            Passenger companion = (model != null) ? model.findAdultCompanionInCart(model.getDestination()) : null;
+            if (companion != null) {
+                model.setGuardianFullName(companion.getName());
+                model.setGuardianPassportNumber(companion.getGalacticId());
+            } else {
+                try {
+                    GuardianDataController.addToCartAfterGuardian = false;
+                    App.setRoot("guardian-data", "Csillagköz - Törvényes képviselő adatai");
+                } catch (IOException e) {
+                    System.err.println("Hiba a törvényes képviselő ablak betöltésekor: " + e.getMessage());
+                    e.printStackTrace();
+                }
+                return;
             }
-            return;
         }
 
         System.out.println("A jegy vásárlása sikeresen megtörtént!");
@@ -356,11 +357,11 @@ public class PersonalDataController implements ModelAware {
             setError(passportField, passportErrorLabel, "* A mező kitöltése kötelező");
             hasError = true;
         }
-        if (emailField == null || emailField.getText().trim().isEmpty()) {
+        if (!isUnder18() && (emailField == null || emailField.getText().trim().isEmpty())) {
             setError(emailField, emailErrorLabel, "* A mező kitöltése kötelező");
             hasError = true;
         }
-        if (phoneField == null || phoneField.getText().trim().isEmpty()) {
+        if (!isUnder18() && (phoneField == null || phoneField.getText().trim().isEmpty())) {
             setError(phoneField, phoneErrorLabel, "* A mező kitöltése kötelező");
             hasError = true;
         }
@@ -500,8 +501,10 @@ public class PersonalDataController implements ModelAware {
 
     private void setupAutofillMenu(User user) {
         ContextMenu autofillMenu = new ContextMenu();
-        MenuItem item = new MenuItem("👤 " + user.getLastName() + " " + user.getFirstName()
-                + "  (" + user.getPassportNumber() + ")");
+        String docSuffix = (user.getPassportNumber() != null && !user.getPassportNumber().isEmpty())
+                ? "  (" + user.getPassportNumber() + ")"
+                : "";
+        MenuItem item = new MenuItem("👤 " + user.getLastName() + " " + user.getFirstName() + docSuffix);
         item.setOnAction(e -> fillFieldsFromUser(user));
         autofillMenu.getItems().add(item);
 
@@ -546,8 +549,8 @@ public class PersonalDataController implements ModelAware {
     }
 
     private void fillFieldsFromUser(User user) {
-        if (lastNameField != null) lastNameField.setText(user.getLastName());
-        if (firstNameField != null) firstNameField.setText(user.getFirstName());
+        if (lastNameField != null && user.getLastName() != null) lastNameField.setText(user.getLastName());
+        if (firstNameField != null && user.getFirstName() != null) firstNameField.setText(user.getFirstName());
         if (birthDatePicker != null && user.getBirthDate() != null && !user.getBirthDate().isEmpty()) {
             birthDatePicker.setValue(LocalDate.parse(user.getBirthDate()));
         }
@@ -556,14 +559,14 @@ public class PersonalDataController implements ModelAware {
         } else {
             handleSelectPassport();
         }
-        if (passportField != null) passportField.setText(user.getPassportNumber());
-        if (emailField != null) emailField.setText(user.getEmail());
-        if (phoneField != null) phoneField.setText(user.getPhone());
+        if (passportField != null && user.getPassportNumber() != null) passportField.setText(user.getPassportNumber());
+        if (emailField != null && user.getEmail() != null) emailField.setText(user.getEmail());
+        if (phoneField != null && user.getPhone() != null) phoneField.setText(user.getPhone());
     }
 
     private void askToSaveToProfile() {
         User currentUser = SessionManager.getCurrentUser();
-        if (currentUser == null || !hasProfileDataChanged(currentUser)) {
+        if (currentUser == null || isUnder18() || !hasProfileDataChanged(currentUser)) {
             return;
         }
 

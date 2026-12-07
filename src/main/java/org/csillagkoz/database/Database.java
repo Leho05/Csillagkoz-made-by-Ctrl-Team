@@ -49,6 +49,7 @@ public class Database {
                 + "final_price REAL NOT NULL, "
                 + "booking_date TEXT NOT NULL, "
                 + "seat_number TEXT, "
+                + "username TEXT, "
                 + "FOREIGN KEY (flight_id) REFERENCES flights(flight_id), "
                 + "FOREIGN KEY (galactic_id) REFERENCES passengers(galactic_id)"
                 + ");";

@@ -14,8 +14,8 @@ public class TicketDao {
 
     // Új jegy elmentése (a kiválasztott székszámmal együtt)
     public void saveTicket(Connection conn, Ticket ticket) throws SQLException {
-        String sql = "INSERT INTO tickets (ticket_id, flight_id, galactic_id, travel_class, final_price, booking_date, seat_number) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO tickets (ticket_id, flight_id, galactic_id, travel_class, final_price, booking_date, seat_number, username) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setString(1, ticket.getTicketId());
@@ -25,6 +25,7 @@ public class TicketDao {
             pstmt.setDouble(5, ticket.getFinalPrice());
             pstmt.setString(6, ticket.getBookingDate().toString());
             pstmt.setString(7, ticket.getSeatNumber());
+            pstmt.setString(8, ticket.getUsername());
 
             pstmt.executeUpdate();
         }
@@ -52,6 +53,52 @@ public class TicketDao {
             System.err.println("Hiba a foglalt székek lekérdezésekor: " + e.getMessage());
         }
         return seats;
+    }
+
+    // Bejelentkezett felhasználó saját jegyeinek lekérése
+    public List<String> getTicketsByUsername(String username) {
+        List<String> bookings = new ArrayList<>();
+        if (username == null || username.isEmpty()) {
+            return bookings;
+        }
+        String sql = "SELECT t.ticket_id, t.flight_id, f.destination_name, f.departure_time, p.name, p.galactic_id, "
+                + "p.guardian_name, p.guardian_id, "
+                + "t.travel_class, t.seat_number, t.final_price, t.booking_date "
+                + "FROM tickets t "
+                + "LEFT JOIN passengers p ON t.galactic_id = p.galactic_id "
+                + "LEFT JOIN flights f ON t.flight_id = f.flight_id "
+                + "WHERE t.username = ? "
+                + "ORDER BY t.booking_date DESC;";
+
+        try (Connection conn = Database.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, username);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    String seat = rs.getString("seat_number") != null ? rs.getString("seat_number") : "-";
+                    String dep = rs.getString("departure_time") != null ? rs.getString("departure_time").replace("T", " ") : "-";
+                    String guardianName = rs.getString("guardian_name");
+                    String guardianInfo = (guardianName != null && !guardianName.isEmpty())
+                            ? " | Képviselő: " + guardianName
+                            : "";
+                    bookings.add(String.format(
+                            "Jegy: %s | Járat: %s (%s, indulás: %s) | Utas: %s | Osztály: %s (Szék: %s) | Ár: %.0f Ft%s",
+                            rs.getString("ticket_id"),
+                            rs.getString("flight_id"),
+                            rs.getString("destination_name") != null ? rs.getString("destination_name") : "Ismeretlen",
+                            dep,
+                            rs.getString("name") != null ? rs.getString("name") : "Ismeretlen",
+                            rs.getString("travel_class"),
+                            seat,
+                            rs.getDouble("final_price"),
+                            guardianInfo
+                    ));
+                }
+            }
+        } catch (SQLException e) {
+            System.err.println("Hiba a saját jegyek lekérdezésekor: " + e.getMessage());
+        }
+        return bookings;
     }
 
     // Foglalások összesítése az admin felülethez
