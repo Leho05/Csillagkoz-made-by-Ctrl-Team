@@ -16,7 +16,7 @@ Egy asztali JavaFX alkalmazás, amely intergalaktikus űrutazások jegyfoglalás
 - **Fizetési terminál szimuláció, tranzakciós mentés és PDF repjegy**: Bankkártyás fizetési felület kártyaszám- (16 számjegy), lejárat- (`HH/ÉÉ`, nem lejárt kártya) és CVC-ellenőrzéssel (3 számjegy), hibás mezők vizuális kiemelésével, mentett kártyaadatok automatikus kitöltésével és mentésével (CVC nélkül). Sikeres fizetés után egyetlen adatbázis-tranzakcióban (`commit` / `rollback`) rögzíti az utasokat, a jegyeket, csökkenti a járatok szabad helyeit, és elkészíti az A4-es **PDF beszállókártyát** (`BoardingPassPdfController`).
 - **Adminisztrációs központ (`AdminController`)**: Az `ADMIN` szerepkörrel belépett felhasználók megtekinthetik és kezelhetik a rögzített jegyfoglalásokat, járatokat és regisztrált felhasználói fiókokat (részletes adatok megjelenítésével, valamint kijelölt jegyek, járatok és fiókok törlésével).
 - **Hibabejelentő (`ErrorReportDialog`)**: Minden főbb képernyőről elérhető beépített hibabejelentő ablak.
-- **Automatizált tesztelés**: JUnit 5 alapú egység-, szolgáltatás- és izolált (`@TempDir`) adatbázis-tesztek.
+- **Automatizált tesztelés**: JUnit 5 alapú egység-, szolgáltatás-, vezérlő-, vizuális és izolált (`@TempDir`) adatbázis-tesztek, JaCoCo kódlefedettség-méréssel.
 ---
 
 ## Használt technológiák
@@ -25,7 +25,7 @@ Egy asztali JavaFX alkalmazás, amely intergalaktikus űrutazások jegyfoglalás
 - **Grafikus felület (GUI)**: JavaFX 13 (FXML és Controls)
 - **Adatbázis & Perzisztencia**: SQLite (`sqlite-jdbc`)
 - **Build rendszer**: Apache Maven
-- **Tesztelés**: JUnit 5 (`junit-jupiter`)
+- **Tesztelés**: JUnit 5 (`junit-jupiter`), JaCoCo
 - **Naplózás**: SLF4J (`slf4j-nop`)
 
 ---
@@ -83,8 +83,12 @@ Csillagkoz-made-by-Ctrl-Team/
     │       └── visual/                          # Opcionális grafikai réteg (VisualApp)
     │           ├── SpaceAssets.java
     │           ├── SpaceBackdrop.java
+    │           ├── SpaceCheckoutStyle.java
+    │           ├── SpaceDialogs.java
+    │           ├── SpaceFormStyle.java
     │           ├── SpaceRoute.java
     │           ├── SpaceTheme.java
+    │           ├── SpaceTicketCard.java
     │           ├── SpaceView.java
     │           └── TicketPreview.java
     └── resources/org/csillagkoz/                # FXML felületi nézetek és vizuális erőforrások
@@ -99,7 +103,7 @@ Csillagkoz-made-by-Ctrl-Team/
         ├── admin.fxml                           # Adminisztrációs központ nézet
         ├── error-report.fxml                    # Hibabejelentő ablak nézet
         └── visual/                              # Grafikai stíluslap, leképezés és képek
-└── src/test/java/org/csillagkoz/                # JUnit 5 tesztek (model, service, database, visual)
+└── src/test/java/org/csillagkoz/                # JUnit 5 tesztek (controller, model, service, database, visual)
 ```
 
 ---
