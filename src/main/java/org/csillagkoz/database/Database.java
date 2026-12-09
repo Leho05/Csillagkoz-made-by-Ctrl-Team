@@ -71,9 +71,9 @@ public class Database {
                 + ");";
 
         try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
-            stmt.execute(dropTickets);
-            stmt.execute(dropPassengers);
-            stmt.execute(dropFlights);
+            //stmt.execute(dropTickets);
+            //stmt.execute(dropPassengers);
+            //stmt.execute(dropFlights);
             //Ezeket kikommentelni ha a foglalásokat meg akarjuk tartani
             stmt.execute(createFlightTable);
             stmt.execute(createPassengerTable);
