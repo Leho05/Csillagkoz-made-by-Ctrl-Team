@@ -6,15 +6,15 @@ Egy asztali JavaFX alkalmazás, amely intergalaktikus űrutazások jegyfoglalás
 
 ## Főbb funkciók
 
-- **Felhasználó- és jogosultságkezelés**: Kétlépcsős bejelentkezés (felhasználói belépés, adminisztrátori belépés, regisztráció, vendég mód) `USER` és `ADMIN` szerepkörökkel, munkamenet-kezeléssel, valamint mentett személyes adatok automatikus kitöltésével és profilba mentésével.
+- **Felhasználó- és jogosultságkezelés**: Kétlépcsős bejelentkezés (felhasználói belépés, adminisztrátori belépés, regisztráció, vendég mód) `USER` és `ADMIN` szerepkörökkel, munkamenet-kezeléssel. Regisztráció csak 18 év felett, kötelező név- és születési dátum megadásával; a bejelentkezett felhasználók mentett adatai automatikusan kitölthetők, valamint a **Jegyeim** nézetben visszanézhetik saját megvásárolt jegyeiket (`TicketDao`).
 - **Dinamikus járatkezelés**: A célállomások (Mars, Hold, külső bolygók és holdak bázisai), alapárak és szabad helyek közvetlenül a helyi SQLite adatbázisból töltődnek be (`FlightDao.getAllFlights()`).
 - **Intelligens naptárkezelés**: A felület nem enged múltbeli dátumra foglalást indítani, a személyes adatoknál pedig tiltja a jövőbeli születési dátumokat, színezéssel jelezve a nem választható napokat.
 - **Többosztályos kabinkezelés és ülésválasztás**: Foglalási lehetőség Turista (Economy), Üzleti (Business) és Első osztályon (First Class) interaktív székválasztóval (`SeatSelectionHelper`), amely jelzi a szabad, kiválasztott és már lefoglalt helyeket.
 - **Kosárkezelés és több jegy vásárlása**: A személyes adatok megadása után a jegy kosárba tehető (`CartItem`), így egy menetben több jegy is összeállítható, a fizetési felületen pedig megtekinthetők és törölhetők a kosár tételei.
-- **Automatikus árkalkuláció (`BookingService`)**: A végső jegyár elég bonyolult: a kiválasztott járat adatbázisbeli alapárából, a célállomás típusából (Hold úti célok esetén 25% kedvezmény), az utastípusból (gyermek 50%, diák 20%, nyugdíjas 30% kedvezmény) és a kabinosztály-szorzóból (Business: 1.5x, First Class: 2.5x) számolódik.
-- **Személyes adatok, autofill és okmányok validációja**: Weboldalszerű lenyíló automatikus kitöltés bejelentkezett felhasználóknak, születési év választó, névformátum, korhatár (18+), e-mail cím, telefonszám, valamint útlevél és személyi igazolvány formai ellenőrzése.
-- **Fizetési terminál szimuláció és tranzakciós mentés**: Bankkártyás fizetési felület kártyaszám- (16 számjegy), lejárat- (`HH/ÉÉ`, nem lejárt kártya) és CVC-ellenőrzéssel (3 számjegy), hibás mezők vizuális kiemelésével, mentett kártyaadatok automatikus kitöltésével és mentésével (CVC nélkül). Sikeres ellenőrzés után egyetlen adatbázis-tranzakcióban (`commit` / `rollback`) rögzíti az utasokat, a jegyeket és csökkenti a járatok szabad helyeit.
-- **Adminisztrációs központ (`AdminController`)**: Az `ADMIN` szerepkörrel belépett felhasználók megtekinthetik és kezelhetik a rögzített jegyfoglalásokat, járatokat és regisztrált felhasználói fiókokat (beleértve a kijelölt jegyek, járatok és fiókok törlését).
+- **Automatikus árkalkuláció (`BookingService`)**: A végső jegyár a kiválasztott járat adatbázisbeli alapárából, a célállomás típusából (Hold úti célok esetén 25% kedvezmény), az utastípusból (gyermek 50%, diák 20%, nyugdíjas 30% kedvezmény) és a kabinosztály-szorzóból (Business: 1.5x, First Class: 2.5x) számolódik.
+- **Személyes adatok, autofill, kiskorú- és okmányvalidáció**: Weboldalszerű lenyíló automatikus kitöltés bejelentkezett felhasználóknak, névformátum, születési dátum (kézi gépeléssel és naptárból is), e-mail cím, telefonszám, valamint útlevél és személyi igazolvány formai ellenőrzése. 18 év alatti utas esetén az e-mail és telefonszám opcionális, a törvényes képviselő adatai pedig automatikusan átvételre kerülnek a kosárban lévő felnőtt kísérőtől vagy a bejelentkezett felhasználótól (különben a `GuardianDataController` kéri be őket).
+- **Fizetési terminál szimuláció, tranzakciós mentés és PDF repjegy**: Bankkártyás fizetési felület kártyaszám- (16 számjegy), lejárat- (`HH/ÉÉ`, nem lejárt kártya) és CVC-ellenőrzéssel (3 számjegy), hibás mezők vizuális kiemelésével, mentett kártyaadatok automatikus kitöltésével és mentésével (CVC nélkül). Sikeres fizetés után egyetlen adatbázis-tranzakcióban (`commit` / `rollback`) rögzíti az utasokat, a jegyeket, csökkenti a járatok szabad helyeit, és elkészíti az A4-es **PDF beszállókártyát** (`BoardingPassPdfController`).
+- **Adminisztrációs központ (`AdminController`)**: Az `ADMIN` szerepkörrel belépett felhasználók megtekinthetik és kezelhetik a rögzített jegyfoglalásokat, járatokat és regisztrált felhasználói fiókokat (részletes adatok megjelenítésével, valamint kijelölt jegyek, járatok és fiókok törlésével).
 - **Hibabejelentő (`ErrorReportDialog`)**: Minden főbb képernyőről elérhető beépített hibabejelentő ablak.
 - **Automatizált tesztelés**: JUnit 5 alapú egység-, szolgáltatás- és izolált (`@TempDir`) adatbázis-tesztek.
 ---
@@ -56,7 +56,9 @@ Csillagkoz-made-by-Ctrl-Team/
     │       │   ├── FirstClassController.java    # Első osztály nézet
     │       │   ├── SeatSelectionHelper.java     # Közös székválasztó rács és foglaltságkezelés
     │       │   ├── PersonalDataController.java  # Utas adatok validációja és árkalkuláció
+    │       │   ├── GuardianDataController.java  # Kiskorú utas törvényes képviselőjének adatai
     │       │   ├── PaymentController.java       # Fizetési felület, kártyaellenőrzés és mentés
+    │       │   ├── BoardingPassPdfController.java # A4-es PDF beszállókártya generálása
     │       │   ├── AdminController.java         # Adminisztrációs felület vezérlője
     │       │   ├── ErrorReportController.java   # Hibabejelentő ablak vezérlője
     │       │   ├── ErrorReportDialog.java       # Hibabejelentő felugró ablak segédosztály
@@ -78,7 +80,7 @@ Csillagkoz-made-by-Ctrl-Team/
     │       ├── service/                         # Üzleti logika és munkamenet
     │       │   ├── BookingService.java          # Jegyár-számítás, validáció és tranzakciós mentés
     │       │   └── SessionManager.java          # Bejelentkezett felhasználó munkamenetének kezelése
-    │       └── visual/                          # Opcionális grafikai réteg (VisualApp)!!!!
+    │       └── visual/                          # Opcionális grafikai réteg (VisualApp)
     │           ├── SpaceAssets.java
     │           ├── SpaceBackdrop.java
     │           ├── SpaceRoute.java
@@ -92,6 +94,7 @@ Csillagkoz-made-by-Ctrl-Team/
         ├── business-seats.fxml                  # Üzleti osztály nézet
         ├── firstclass-seats.fxml                # Első osztály nézet
         ├── personal-data.fxml                   # Személyes adatbekérő űrlap
+        ├── guardian-data.fxml                   # Törvényes képviselő adatbekérő űrlap
         ├── payment.fxml                         # Fizetési terminál nézet
         ├── admin.fxml                           # Adminisztrációs központ nézet
         ├── error-report.fxml                    # Hibabejelentő ablak nézet
