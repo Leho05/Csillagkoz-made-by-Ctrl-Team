@@ -45,8 +45,8 @@ class BoardingPassPdfControllerTest {
             assertTrue(rawPdf.startsWith("%PDF-1.4"));
             assertTrue(rawPdf.contains("%%EOF"));
             assertTrue(rawPdf.contains(ticketId));
-            // Ő (\325), Ű/Ü (\334), Á (\301) WinAnsi oktális kódolás ellenőrzése
-            assertTrue(rawPdf.contains("\\325ry \\334rge \\301d\\341m"));
+            // Ő (\201), Ü (\334), Á (\301), á (\341) WinAnsi oktális kódolás ellenőrzése
+            assertTrue(rawPdf.contains("\\201ry \\334rge \\301d\\341m"));
             assertFalse(rawPdf.contains("KÉPVISELŐ"));
         } finally {
             if (pdfFile != null && pdfFile.exists()) {
