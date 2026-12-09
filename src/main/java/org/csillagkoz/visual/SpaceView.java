@@ -1,10 +1,10 @@
 package org.csillagkoz.visual;
 
+import javafx.animation.FadeTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
@@ -12,6 +12,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -20,83 +21,94 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Layout-only adapter around the original controls, ids and event handlers. */
 final class SpaceView extends StackPane implements AutoCloseable {
     private final SpaceBackdrop backdrop;
+    private final FadeTransition arrival;
+    private boolean arrivalHandled;
     private final List<Runnable> detach = new ArrayList<>();
     private TicketPreview ticket;
     private SpaceRoute route;
 
     SpaceView(Parent original, SpaceTheme theme) {
         getStyleClass().add("space-shell");
-        boolean booking = find(original, "departureComboBox", ComboBox.class) != null;
-        boolean personal = find(original, "lastNameField", javafx.scene.control.TextField.class) != null;
-        boolean login = find(original, "usernameField", javafx.scene.control.TextField.class) != null;
-        boolean payment = find(original, "cardNumberField", javafx.scene.control.TextField.class) != null;
-        boolean admin = find(original, "bookingsListView", javafx.scene.control.ListView.class) != null;
-        backdrop = new SpaceBackdrop(theme.assets, !booking);
+        Screen screen = Screen.of(original);
+        getStyleClass().add(screen.cssClass);
+        if (screen == Screen.CABIN && theme.cabin != null) {
+            getStyleClass().add("cabin-" + theme.cabin.toLowerCase(java.util.Locale.ROOT));
+        }
+        backdrop = new SpaceBackdrop(theme.assets, screen != Screen.BOOKING);
         BorderPane layout = new BorderPane();
         layout.getStyleClass().add("space-layout");
-        String stepTitle = booking ? "01  /  UTAZÁS"
-                : personal ? "03  /  UTASADATOK"
-                : login ? "BEJELENTKEZÉS"
-                : payment ? "04  /  FIZETÉS"
-                : admin ? "ADMINISZTRÁCIÓ"
-                : "02  /  KABIN";
-        layout.setTop(header(theme, stepTitle));
-        styleOriginal(original);
-        ScrollPane form = scroll(original, true);
+        layout.setTop(header(theme, screen.title, SpaceFormStyle.takeReportButton(original)));
+        detach.addAll(SpaceFormStyle.apply(original, screen == Screen.ADMIN));
+        if (screen == Screen.PAYMENT) {
+            SpaceCheckoutStyle.apply(original);
+        }
+        ScrollPane form = scroll(original);
         form.setId("visualFormScroll");
         form.getStyleClass().add("form-card");
+        layout.setCenter(screen.hasSidePanels() ? illustratedWorkspace(original, theme, screen, form)
+                : singleColumn(form, screen));
+        arrival = new FadeTransition(Duration.millis(195), form);
+        arrival.setFromValue(.7);
+        arrival.setToValue(1);
+        getChildren().addAll(backdrop, layout);
+    }
+
+    private Node illustratedWorkspace(Parent original, SpaceTheme theme, Screen screen, ScrollPane form) {
         VBox left = new VBox(14);
         VBox right = new VBox(14);
         left.setAlignment(Pos.CENTER);
         right.setAlignment(Pos.CENTER);
         left.setFillWidth(true);
         right.setFillWidth(true);
-        if (booking) {
+        if (screen == Screen.BOOKING) {
             setupBooking(original, theme, left, right);
-        } else if (personal) {
+        } else if (screen == Screen.PERSONAL) {
             ticket = new TicketPreview(original, theme);
             left.getChildren().add(ticket);
-            if (theme.passengerType != null && !theme.passengerType.trim().isEmpty()) {
-                right.getChildren().add(illustration("Te:", "",
-                        theme.assets.passenger(theme.passengerType), 210, 330));
-            }
-        } else if (!login && !payment && !admin) {
+            right.getChildren().add(illustration("Te:", "",
+                    theme.assets.passenger(theme.passengerType), 210, 330));
+        } else if (screen == Screen.GUARDIAN) {
+            left.getChildren().add(illustration("ÚTI CÉL", display(theme.destination, "Úti cél"),
+                    theme.assets.destination(theme.destination), 150, 150));
+            right.getChildren().add(illustration("FIATAL UTAS", "", theme.assets.image("alien.young"), 180, 260));
+        } else {
+            String cabin = theme.cabin == null ? "default" : theme.cabin;
             left.getChildren().addAll(
-                    illustration("KIVÁLASZTOTT KABIN", cabinCaption(theme.cabin), theme.assets.image("cabin." + theme.cabin), 230, 155),
+                    illustration("KIVÁLASZTOTT KABIN", cabinCaption(theme.cabin), theme.assets.image("cabin." + cabin), 230, 155),
                     illustration("ÚTI CÉL", display(theme.destination, "Válassz úti célt"), theme.assets.destination(theme.destination), 135, 135));
-            if (theme.passengerType != null && !theme.passengerType.trim().isEmpty()) {
-                right.getChildren().add(illustration("Te:", "",
-                        theme.assets.passenger(theme.passengerType), 190, 300));
-            }
+            right.getChildren().add(illustration("Te:", "",
+                    theme.assets.passenger(theme.passengerType), 190, 300));
         }
-        ScrollPane leftScroll = scroll(left, false);
-        ScrollPane rightScroll = scroll(right, false);
+        ScrollPane leftScroll = scroll(left);
+        ScrollPane rightScroll = scroll(right);
         leftScroll.setId("visualLeftScroll");
         rightScroll.setId("visualRightScroll");
-        layout.setCenter(new Workspace(leftScroll, form, rightScroll, route));
-        Label footer = new Label(personal ? "A jegyelőnézet a kitöltés közben frissül." : "A következő állomás: egy új világ.");
-        footer.getStyleClass().add("footer-copy");
-        BorderPane.setAlignment(footer, Pos.CENTER);
-        BorderPane.setMargin(footer, new Insets(6, 16, 12, 16));
-        layout.setBottom(footer);
-        getChildren().addAll(backdrop, layout);
+        return new Workspace(leftScroll, form, rightScroll, route, screen == Screen.CABIN);
     }
 
-    private Node header(SpaceTheme theme, String step) {
+    private Node singleColumn(ScrollPane form, Screen screen) {
+        form.setMaxWidth(screen == Screen.ADMIN ? 1080 : screen == Screen.PAYMENT ? 680 : 510);
+        if (screen == Screen.LOGIN) form.setMaxHeight(410);
+        StackPane column = new StackPane(form);
+        column.setPadding(new Insets(16, 20, 20, 20));
+        return column;
+    }
+
+    private Node header(SpaceTheme theme, String title, Button report) {
         Label brand = new Label("CSILLAGKÖZ");
         brand.getStyleClass().add("brand");
-        Label subtitle = new Label("TÁVOLABB A MEGSZOKOTTÓL");
-        subtitle.getStyleClass().add("brand-subtitle");
-        VBox wordmark = new VBox(2, brand, subtitle);
-        Region spacer = new Region(); HBox.setHgrow(spacer, Priority.ALWAYS);
-        Label progress = new Label(step);
-        progress.getStyleClass().add("step-label");
+        Label screenName = new Label(title);
+        screenName.getStyleClass().add("step-label");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
         Button pause = new Button();
         pause.setId("visualMotionToggle");
         pause.getStyleClass().add("motion-button");
@@ -105,7 +117,12 @@ final class SpaceView extends StackPane implements AutoCloseable {
         detach.add(() -> theme.motion.removeListener(caption));
         caption.changed(theme.motion, false, theme.motion.get());
         pause.setOnAction(event -> theme.motion.set(!theme.motion.get()));
-        HBox header = new HBox(20, wordmark, spacer, progress, pause);
+        HBox header = new HBox(16, brand, screenName, spacer, pause);
+        if (report != null) {
+            report.setAccessibleText("Hibabejelentés");
+            report.setTooltip(new Tooltip("Hibabejelentés"));
+            header.getChildren().add(report);
+        }
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(14, 24, 14, 24));
         header.getStyleClass().add("space-header");
@@ -117,8 +134,6 @@ final class SpaceView extends StackPane implements AutoCloseable {
         Illustration departure = illustration("INDULÁS", "Válassz indulási helyet", theme.assets.destination(null), 185, 185);
         Illustration destination = illustration("ÉRKEZÉS", "Melyik világ vár rád?", theme.assets.destination(null), 185, 185);
         Illustration passenger = illustration("Te:", "", theme.assets.passenger(theme.passengerType), 108, 150);
-        passenger.setVisible(theme.passengerType != null && !theme.passengerType.trim().isEmpty());
-        passenger.setManaged(passenger.isVisible());
         Illustration cabin = illustration("AZ UTAZÁSOD", "Válassz kabinosztályt", theme.assets.image("cabin.default"), 205, 125);
         departure.setId("visualDeparture"); destination.setId("visualDestination");
         route = new SpaceRoute(theme.assets.image("route"), departure.image, destination.image);
@@ -140,12 +155,7 @@ final class SpaceView extends StackPane implements AutoCloseable {
         });
         observe(type.valueProperty(), value -> {
             theme.passengerType = value;
-            boolean hasType = value != null && !value.trim().isEmpty();
-            passenger.setVisible(hasType);
-            passenger.setManaged(hasType);
-            if (hasType) {
-                passenger.update(theme.assets.passenger(value), "");
-            }
+            passenger.update(theme.assets.passenger(value), "");
         });
         String[][] choices = {{"economyRadioButton", "ECONOMY"}, {"businessRadioButton", "BUSINESS"}, {"firstClassRadioButton", "FIRST_CLASS"}};
         java.util.Map<javafx.scene.control.Toggle, String> cabinChoices = new java.util.HashMap<>();
@@ -182,6 +192,7 @@ final class SpaceView extends StackPane implements AutoCloseable {
     }
 
     private static String cabinCaption(String cabin) {
+        if (cabin == null) return "Válassz kabinosztályt";
         if ("BUSINESS".equals(cabin)) return "Business";
         if ("FIRST_CLASS".equals(cabin)) return "First Class";
         return "Economy";
@@ -191,7 +202,7 @@ final class SpaceView extends StackPane implements AutoCloseable {
         return new Illustration(caption, value, image, width, height);
     }
 
-    private static ScrollPane scroll(Node content, boolean form) {
+    private static ScrollPane scroll(Node content) {
         ScrollPane pane = new ScrollPane(content);
         pane.getStyleClass().add("space-scroll");
         pane.setFitToWidth(true);
@@ -208,66 +219,6 @@ final class SpaceView extends StackPane implements AutoCloseable {
         return pane;
     }
 
-    private void styleOriginal(Parent original) {
-        original.getStyleClass().add("space-form");
-        if (original instanceof VBox) {
-            VBox box = (VBox) original;
-            box.setSpacing(7);
-            box.setPadding(new Insets(14, 16, 14, 16));
-        } else if (original instanceof StackPane) {
-            boolean hasReportBtn = find(original, "errorReportButton", Button.class) != null;
-            for (Node child : original.getChildrenUnmodifiable()) {
-                if (child instanceof VBox) {
-                    ((VBox) child).setPadding(new Insets(18, 20, hasReportBtn ? 56 : 18, 20));
-                }
-            }
-        }
-        styleChildren(original);
-        VBox radios = find(original, "radioContainer", VBox.class);
-        if (radios != null) {
-            observe(radios.styleProperty(), style -> radios.pseudoClassStateChanged(
-                    PseudoClass.getPseudoClass("visual-error"), style != null && style.contains("#fff0f0")));
-        }
-    }
-
-    private void styleChildren(Parent parent) {
-        for (Node node : parent.getChildrenUnmodifiable()) {
-            if (node instanceof Button) {
-                Button btn = (Button) node;
-                btn.setWrapText(true);
-                btn.setAlignment(Pos.CENTER);
-                btn.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-                btn.setMinHeight(Region.USE_PREF_SIZE);
-            }
-            if (node instanceof Label) {
-                Label label = (Label) node;
-                label.setMinHeight(Region.USE_PREF_SIZE);
-                String id = label.getId();
-                if (id != null && id.endsWith("ErrorLabel")) {
-                    label.setWrapText(true);
-                    label.setMinWidth(0);
-                    label.setMaxWidth(170);
-                    // Reserve no blank error lines; visibility is still controlled by the original controller.
-                    observe(label.visibleProperty(), label::setManaged);
-                } else {
-                    label.setStyle(label.getStyle().replace("#666666", "#a8b9ce"));
-                    label.setWrapText(true);
-                    if (!(parent instanceof HBox)) {
-                        label.setMaxWidth(360);
-                        if (parent instanceof VBox && ((VBox) parent).getAlignment() == Pos.CENTER) {
-                            label.setAlignment(Pos.CENTER);
-                            label.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
-                        }
-                    }
-                }
-            }
-            if (node instanceof HBox) {
-                ((HBox) node).setMinWidth(0);
-            }
-            if (node instanceof Parent) styleChildren((Parent) node);
-        }
-    }
-
     static <T extends Node> T find(Parent root, String id, Class<T> type) {
         if (id.equals(root.getId()) && type.isInstance(root)) return type.cast(root);
         for (Node node : root.getChildrenUnmodifiable()) {
@@ -280,13 +231,54 @@ final class SpaceView extends StackPane implements AutoCloseable {
         return null;
     }
 
-    void setRunning(boolean running) { backdrop.setRunning(running); }
+    void setRunning(boolean running) {
+        backdrop.setRunning(running);
+        if (!arrivalHandled && running) arrival.play();
+        if (!running) stopArrival();
+        arrivalHandled = true;
+    }
+
+    private void stopArrival() {
+        arrival.stop();
+        arrival.getNode().setOpacity(1);
+    }
 
     @Override public void close() {
         backdrop.close();
+        stopArrival();
         detach.forEach(Runnable::run);
         if (ticket != null) ticket.close();
         if (route != null) route.close();
+    }
+
+    private enum Screen {
+        LOGIN("Bejelentkezés", "space-login", "choiceBox"),
+        BOOKING("Utazástervezés", "space-booking", "departureComboBox"),
+        CABIN("Ülésválasztás", "space-cabin", "seatGrid"),
+        PERSONAL("Utasadatok", "space-personal", "lastNameField"),
+        GUARDIAN("Törvényes képviselő", "space-guardian", "fullNameField"),
+        PAYMENT("Kosár és fizetés", "space-payment", "cardNumberField"),
+        ADMIN("Adminisztráció", "space-admin", "bookingsListView"),
+        OTHER("", "space-other", "");
+
+        private final String title, cssClass, marker;
+
+        Screen(String title, String cssClass, String marker) {
+            this.title = title;
+            this.cssClass = cssClass;
+            this.marker = marker;
+        }
+
+        static Screen of(Parent root) {
+            for (Screen screen : values()) {
+                if (find(root, screen.marker, Node.class) != null) return screen;
+            }
+            return OTHER;
+        }
+
+        boolean hasSidePanels() {
+            return this == BOOKING || this == CABIN || this == PERSONAL || this == GUARDIAN;
+        }
     }
 
     private static final class Illustration extends VBox {
@@ -326,16 +318,22 @@ final class SpaceView extends StackPane implements AutoCloseable {
         }
     }
 
-    /** Three columns at 960 px and above; form above two scrollable previews below 860 px. */
+    /** Three columns at 860 px and above, with the previews below the form at narrower widths. */
     private static final class Workspace extends Region {
         private final Node left, centre, right;
         private final SpaceRoute route;
+        private final boolean cabin;
         private Boolean compact;
         private double routeWidth = -1, routeHeight = -1, routeInset;
-        Workspace(Node left, Node centre, Node right, SpaceRoute route) {
+        Workspace(Node left, Node centre, Node right, SpaceRoute route, boolean cabin) {
             this.left = left; this.centre = centre; this.right = right;
             this.route = route;
+            this.cabin = cabin;
             if (route != null) {
+                Rectangle clip = new Rectangle();
+                clip.widthProperty().bind(widthProperty());
+                clip.heightProperty().bind(heightProperty());
+                setClip(clip);
                 getChildren().add(route);
                 ((VBox) ((ScrollPane) left).getContent()).setAlignment(Pos.TOP_CENTER);
                 ((VBox) ((ScrollPane) right).getContent()).setAlignment(Pos.TOP_CENTER);
@@ -350,20 +348,13 @@ final class SpaceView extends StackPane implements AutoCloseable {
                 compactImages(left, narrow);
                 compactImages(right, narrow);
             }
-            adjustFormSpacing(centre, w, h);
             if (w >= 860) {
-                boolean isAdmin = centre instanceof ScrollPane
-                        && find((Parent) ((ScrollPane) centre).getContent(), "bookingsListView", javafx.scene.control.ListView.class) != null;
-                double centreWidth = isAdmin ? Math.min(820, w * .68)
-                        : route == null ? Math.min(480, Math.max(380, w * .40))
+                double centreWidth = route == null ? Math.min(480, Math.max(380, w * .40))
                         : Math.min(460, Math.max(360, w * .38));
-                double sideWidth = Math.max(0, (w - centreWidth - 72) / 2);
+                if (cabin) centreWidth = Math.min(560, w * .57);
+                double sideWidth = (w - centreWidth - 72) / 2;
                 left.resizeRelocate(16, 6, sideWidth, h - 12);
-                double availH = Math.max(240, h - 12);
-                double prefH = centre.prefHeight(centreWidth) + 12;
-                double cardH = route == null ? Math.min(availH, Math.max(300, prefH)) : availH;
-                double cardY = 6 + (availH - cardH) / 2;
-                centre.resizeRelocate(sideWidth + 36, cardY, centreWidth, cardH);
+                centre.resizeRelocate(sideWidth + 36, 6, centreWidth, h - 12);
                 right.resizeRelocate(sideWidth + centreWidth + 56, 6, sideWidth, h - 12);
             } else {
                 double formHeight = Math.max(240, h * .64);
@@ -396,12 +387,6 @@ final class SpaceView extends StackPane implements AutoCloseable {
         }
         @Override protected double computeMinWidth(double height) { return 0; }
         @Override protected double computeMinHeight(double width) { return 0; }
-        private static void adjustFormSpacing(Node centre, double width, double height) {
-            if (!(centre instanceof ScrollPane)) return;
-            ScrollPane scroll = (ScrollPane) centre;
-            double fontSize = Math.max(13.0, Math.min(15.0, 12.0 + width * 0.0018));
-            scroll.setStyle(String.format(java.util.Locale.ROOT, "-fx-font-size: %.1fpx;", fontSize));
-        }
         private static void compactImages(Node node, boolean compact) {
             if (node instanceof Illustration) ((Illustration) node).setCompact(compact);
             else if (node instanceof ScrollPane) compactImages(((ScrollPane) node).getContent(), compact);

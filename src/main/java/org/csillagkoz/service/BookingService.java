@@ -151,8 +151,13 @@ public class BookingService {
 
      */
     public boolean processCartBooking(List<CartItem> cart) {
+        return !bookCart(cart).isEmpty();
+    }
+
+    /** Returns the committed tickets in cart order for boarding-pass generation. */
+    public List<Ticket> bookCart(List<CartItem> cart) {
         if (cart == null || cart.isEmpty()) {
-            return false;
+            return List.of();
         }
 
         try (Connection connection = Database.getConnection()) {
@@ -161,6 +166,7 @@ public class BookingService {
             try {
 
                 Map<String, Flight> flightCache = new HashMap<>();
+                List<Ticket> tickets = new java.util.ArrayList<>(cart.size());
                 int index = 0;
 
                 for (CartItem item : cart) {
@@ -179,6 +185,7 @@ public class BookingService {
                         ticket.setUsername(SessionManager.getCurrentUser().getUsername());
                     }
                     ticketDao.saveTicket(connection, ticket);
+                    tickets.add(ticket);
 
                     if (!flight.bookSeat()) {
                         throw new SQLException("Sikertelen foglalás: A(z) " + flight.getFlightId() + " járaton elfogytak a szabad helyek!");
@@ -187,17 +194,17 @@ public class BookingService {
                 }
 
                 connection.commit();
-                return true;
+                return tickets;
             } catch (SQLException e) {
                 connection.rollback();
                 System.err.println("Hiba történt a kosár mentésekor, minden visszavonva: " + e.getMessage());
                 e.printStackTrace();
-                return false;
+                return List.of();
             }
         } catch (SQLException e) {
             System.err.println("Adatbázis kapcsolódási hiba: " + e.getMessage());
             e.printStackTrace();
-            return false;
+            return List.of();
         }
     }
 }

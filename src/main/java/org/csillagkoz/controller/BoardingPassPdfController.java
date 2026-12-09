@@ -32,6 +32,9 @@ public class BoardingPassPdfController {
     private static final double CARD_X = 34.0;
     private static final double CARD_W = 527.0;
     private static final double CARD_CENTER_X = CARD_X + (CARD_W / 2.0);
+    private static final String HUNGARIAN_ENCODING =
+            "<< /Type /Encoding /BaseEncoding /WinAnsiEncoding "
+                    + "/Differences [129 /Ohungarumlaut 141 /Uhungarumlaut 143 /ohungarumlaut 144 /uhungarumlaut] >>";
 
     private static final class ExtraBookingDetails {
         private final String departure;
@@ -97,6 +100,7 @@ public class BoardingPassPdfController {
         drawStrokedRect(sb, CARD_X, 62, CARD_W, 748, 1.5, 0.12, 0.58, 0.74);
 
         drawFilledRect(sb, CARD_X, 730, CARD_W, 80, 0.05, 0.10, 0.22);
+        drawFilledRect(sb, 397, 730, 164, 80, 0.13, 0.16, 0.31);
         drawFilledRect(sb, CARD_X, 726, CARD_W, 4, 0.08, 0.72, 0.86);
 
         drawText(sb, "F2", 17, 52, 778, 1.0, 1.0, 1.0, "CSILLAGKÖZ LÉGITÁRSASÁG");
@@ -204,16 +208,16 @@ public class BoardingPassPdfController {
                     "TÖRVÉNYES KÉPVISELŐ ADATAI (18 ÉV ALATTI UTAS)");
 
             drawText(sb, "F2", 8, 64, 356, 0.42, 0.46, 0.52, "KÉPVISELŐ NEVE:");
-            drawText(sb, "F2", 10, 64, 341, 0.05, 0.10, 0.22, safe(gName, "-"));
+            drawFitted(sb, 64, 341, 221, safe(gName, "-"), 2);
 
             drawText(sb, "F2", 8, 305, 356, 0.42, 0.46, 0.52, gDocType + ":");
-            drawText(sb, "F2", 10, 305, 341, 0.05, 0.10, 0.22, safe(gDoc, "-"));
+            drawFitted(sb, 305, 341, 221, safe(gDoc, "-"), 2);
 
             drawText(sb, "F2", 8, 64, 311, 0.42, 0.46, 0.52, "TELEFONSZÁM:");
-            drawText(sb, "F2", 10, 64, 296, 0.05, 0.10, 0.22, safe(gPhone, "-"));
+            drawFitted(sb, 64, 296, 221, safe(gPhone, "-"), 2);
 
             drawText(sb, "F2", 8, 305, 311, 0.42, 0.46, 0.52, "E-MAIL CÍM:");
-            drawText(sb, "F2", 10, 305, 296, 0.05, 0.10, 0.22, safe(gEmail, "-"));
+            drawFitted(sb, 305, 296, 221, safe(gEmail, "-"), 2);
         }
 
         drawDashedLine(sb, CARD_X, 238, CARD_X + CARD_W, 238);
@@ -370,8 +374,43 @@ public class BoardingPassPdfController {
         drawFilledRect(sb, x, y, w, h, 1.0, 1.0, 1.0);
         drawStrokedRect(sb, x, y, w, h, 0.9, 0.78, 0.86, 0.93);
         drawText(sb, "F2", 8, x + 9, y + h - 18, 0.42, 0.50, 0.60, label);
-        int maxChars = Math.max(10, (int) ((w - 18) / 5.3));
-        drawText(sb, "F2", 10, x + 9, y + 16, 0.05, 0.10, 0.22, truncate(value, maxChars));
+        drawFitted(sb, x + 9, y + h - 32, w - 18, value, 3);
+    }
+
+    private void drawFitted(StringBuilder sb, double x, double y, double width, String value, int maxLines) {
+        int size = 10;
+        List<String> lines = splitToWidth(value, width, size);
+        while (lines.size() > maxLines && size > 1) {
+            lines = splitToWidth(value, width, --size);
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            drawText(sb, "F2", size, x, y - i * (size + 1), 0.05, 0.10, 0.22, lines.get(i));
+        }
+    }
+
+    private List<String> splitToWidth(String value, double width, int size) {
+        List<String> lines = new ArrayList<>();
+        String text = safe(value, "-");
+        int start = 0;
+        while (start < text.length()) {
+            int end = start;
+            int space = -1;
+            double used = 0;
+            while (end < text.length()) {
+                char ch = text.charAt(end);
+                double units = " ilI.,:;!'|".indexOf(ch) >= 0 ? .31
+                        : "MWmŵw@%".indexOf(ch) >= 0 ? .92 : Character.isUpperCase(ch) ? .72 : .61;
+                if (used + units * size > width) break;
+                used += units * size;
+                if (ch == ' ') space = end;
+                end++;
+            }
+            if (end < text.length() && space > start) end = space;
+            lines.add(text.substring(start, end));
+            start = end;
+            while (start < text.length() && text.charAt(start) == ' ') start++;
+        }
+        return lines;
     }
 
     private String formatTravelClass(String travelClass) {
@@ -491,19 +530,19 @@ public class BoardingPassPdfController {
             case 'Í': return 0xCD;
             case 'Ó': return 0xD3;
             case 'Ö': return 0xD6;
-            case 'Ő': return 0xD5;
+            case 'Ő': return 129;
             case 'Ú': return 0xDA;
             case 'Ü': return 0xDC;
-            case 'Ű': return 0xDB;
+            case 'Ű': return 141;
             case 'á': return 0xE1;
             case 'é': return 0xE9;
             case 'í': return 0xED;
             case 'ó': return 0xF3;
             case 'ö': return 0xF6;
-            case 'ő': return 0xF5;
+            case 'ő': return 143;
             case 'ú': return 0xFA;
             case 'ü': return 0xFC;
-            case 'ű': return 0xFB;
+            case 'ű': return 144;
             case '•': return 0x95;
             default:
                 return (c <= 0xFF) ? (int) c : -1;
@@ -528,10 +567,12 @@ public class BoardingPassPdfController {
                 + "/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n");
 
         offsets.add(pdf.size());
-        writeAscii(pdf, "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
+        writeAscii(pdf, "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding "
+                + HUNGARIAN_ENCODING + " >>\nendobj\n");
 
         offsets.add(pdf.size());
-        writeAscii(pdf, "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
+        writeAscii(pdf, "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding "
+                + HUNGARIAN_ENCODING + " >>\nendobj\n");
 
         offsets.add(pdf.size());
         writeAscii(pdf, "6 0 obj\n<< /Length " + streamBytes.length + " >>\nstream\n");

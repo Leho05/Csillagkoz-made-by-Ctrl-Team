@@ -1,0 +1,202 @@
+.space-shell .step-label {
+    -fx-font-size: 13px;
+    -fx-text-fill: #a6c8d8;
+}
+.space-shell .report-button:focused {
+    -fx-border-color: #7ee9f2;
+}
+.space-form #errorLabel {
+    -fx-text-fill: #ff9ea9;
+}
+.space-form #statsLabel {
+    -fx-text-fill: #a8b9ce;
+}
+.space-form #amountLabel {
+    -fx-padding: 7 15;
+    -fx-background-color: #16374b;
+    -fx-background-radius: 8;
+    -fx-text-fill: #b4f4f4;
+}
+.space-form #cartButton,
+.space-form #searchButton,
+.space-form #submitButton,
+.space-form .button:default,
+.space-dialog .button:default {
+    -fx-background-color: #238193;
+    -fx-text-fill: #ffffff;
+}
+.space-form #cartButton:hover,
+.space-form #searchButton:hover,
+.space-form #submitButton:hover,
+.space-form .button:default:hover,
+.space-dialog .button:default:hover {
+    -fx-background-color: #2a687c;
+}
+.space-form #deleteButton {
+    -fx-background-color: #843e54;
+}
+.space-form #deleteButton:hover {
+    -fx-background-color: #9c4961;
+}
+
+.space-admin .list-view,
+.space-payment .list-view {
+    -fx-background-color: #101f33;
+    -fx-border-color: #365972;
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-padding: 3;
+}
+.space-shell .space-form .list-view .list-cell {
+    -fx-background-color: #101f33;
+    -fx-text-fill: #e6eef8;
+    -fx-padding: 7 9;
+}
+.space-shell .space-form .list-view .list-cell:filled:odd {
+    -fx-background-color: #14283d;
+}
+.space-shell .space-form .list-view .list-cell:filled:hover,
+.space-shell .space-form .list-view .list-cell:filled:selected {
+    -fx-background-color: #235470;
+    -fx-text-fill: #ffffff;
+}
+.space-shell .space-form .list-view:focused {
+    -fx-border-color: #7ee9f2;
+}
+
+.space-cabin #seatGrid {
+    -fx-padding: 12;
+    -fx-background-color: #101f33;
+    -fx-background-radius: 12;
+    -fx-border-color: #365972;
+    -fx-border-radius: 12;
+    -fx-max-width: 430px;
+}
+.space-cabin #seatGrid .button {
+    -fx-padding: 5;
+    -fx-border-insets: -1;
+}
+.space-cabin #seatGrid .button:disabled {
+    -fx-opacity: 0.78;
+}
+.space-cabin .seat-legend .seat-key {
+    -fx-background-radius: 6;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 8;
+}
+.space-cabin .seat-key.seat-available {
+    -fx-background-color: #e0e0e0;
+    -fx-text-fill: #132b41;
+}
+.space-cabin .seat-key.seat-selected {
+    -fx-background-color: #0056b3;
+    -fx-text-fill: #ffffff;
+}
+.space-cabin .seat-key.seat-occupied {
+    -fx-background-color: #ffcccc;
+    -fx-text-fill: #880000;
+}
+
+.space-shell.space-dialog {
+    -fx-background-color: #0a182b;
+}
+.space-dialog > .header-panel {
+    -fx-background-color: #14283d;
+}
+.space-dialog > .header-panel .label {
+    -fx-text-fill: #edfbff;
+}
+.space-dialog .text-area,
+.space-dialog .text-area .content {
+    -fx-background-color: #eef4fa;
+    -fx-background-radius: 6;
+    -fx-text-fill: #132b41;
+    -fx-prompt-text-fill: #526782;
+}
+.space-header {
+    -fx-background-color: linear-gradient(to right, rgba(10, 23, 45, .96), rgba(17, 25, 50, .81));
+}
+.space-shell .form-card {
+    -fx-border-color: #3a6176;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, .45), 20, .14, 0, 8);
+}
+.space-shell .space-form .form-content {
+    -fx-background-color: linear-gradient(to bottom right, #101f36, #0a1629 68%, #151b35);
+}
+.space-login .form-card {
+    -fx-border-color: #458693;
+    -fx-border-width: 1.5;
+}
+.space-guardian .form-card {
+    -fx-border-color: #8279b2;
+}
+.space-guardian .eyebrow {
+    -fx-text-fill: #cfbdf5;
+}
+.space-cabin.cabin-business #seatGrid {
+    -fx-background-color: #212440;
+    -fx-border-color: #8074b3;
+}
+.space-cabin.cabin-first_class #seatGrid {
+    -fx-background-color: #262735;
+    -fx-border-color: #b19d67;
+}
+.space-cabin #seatGrid .button:hover {
+    -fx-border-color: #60d9e8;
+    -fx-border-radius: 7;
+}
+.payment-card-preview {
+    -fx-background-color: linear-gradient(to bottom right, #224867, #303054 65%, #175363);
+    -fx-background-radius: 12;
+    -fx-border-color: #59899e;
+    -fx-border-radius: 12;
+    -fx-padding: 14 16;
+}
+.payment-card-preview .label {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #b9e8ef;
+}
+.payment-card-preview .card-digits {
+    -fx-font-family: monospace;
+    -fx-font-size: 16px;
+    -fx-text-fill: white;
+}
+.space-owned-tickets .list-view {
+    -fx-background-color: #101f33;
+    -fx-border-color: #365972;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 4;
+}
+.space-owned-tickets .list-cell {
+    -fx-background-color: #101f33;
+    -fx-text-fill: #e6eef8;
+}
+.space-owned-tickets .list-cell:filled:selected {
+    -fx-background-color: #235470;
+}
+.space-ticket-card {
+    -fx-background-color: #192e46;
+    -fx-background-radius: 8;
+    -fx-border-color: #355a72;
+    -fx-border-radius: 8;
+    -fx-padding: 9;
+}
+.list-cell:selected .space-ticket-card {
+    -fx-border-color: #86deeb;
+    -fx-background-color: #204152;
+}
+.space-shell .ticket-card-heading {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.space-shell .ticket-card-reference {
+    -fx-font-size: 10px;
+    -fx-text-fill: #a7bfd2;
+}
+.space-shell .ticket-card-price {
+    -fx-text-fill: #9ce8e7;
+    -fx-font-weight: bold;
+}

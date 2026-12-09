@@ -18,6 +18,7 @@ public final class SpaceTheme implements AutoCloseable {
     String destination;
     private final Stage stage;
     private final Scene scene;
+    private final SpaceDialogs dialogs;
     private SpaceView view;
     private boolean wrapping;
     private final ChangeListener<Parent> roots = (o, oldRoot, newRoot) -> decorate(newRoot);
@@ -26,13 +27,22 @@ public final class SpaceTheme implements AutoCloseable {
     public SpaceTheme(Stage stage) {
         this.stage = stage;
         this.scene = stage.getScene();
-        java.net.URL css = SpaceTheme.class.getResource("space.css");
-        if (css != null) scene.getStylesheets().add(css.toExternalForm());
+        addStyles(scene);
+        dialogs = new SpaceDialogs(stage, assets);
         scene.rootProperty().addListener(roots);
         stage.iconifiedProperty().addListener(visibility);
         stage.showingProperty().addListener(visibility);
         motion.addListener(visibility);
         decorate(scene.getRoot());
+    }
+
+    static void addStyles(Scene scene) {
+        for (String resource : new String[]{"space.css", "space-screens.css"}) {
+            java.net.URL css = SpaceTheme.class.getResource(resource);
+            if (css != null && !scene.getStylesheets().contains(css.toExternalForm())) {
+                scene.getStylesheets().add(css.toExternalForm());
+            }
+        }
     }
 
     private void decorate(Parent original) {
@@ -57,6 +67,7 @@ public final class SpaceTheme implements AutoCloseable {
         stage.iconifiedProperty().removeListener(visibility);
         stage.showingProperty().removeListener(visibility);
         motion.removeListener(visibility);
+        dialogs.close();
         if (view != null) view.close();
     }
 }
