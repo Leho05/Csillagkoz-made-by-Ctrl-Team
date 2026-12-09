@@ -6,7 +6,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -15,9 +17,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DoubleBookingAndRollbackDefectTest {
 
+    @TempDir
+    Path tempDir;
+
     @BeforeEach
     void setUpIsolatedDb() {
-        Database.setDbUrl("jdbc:sqlite:target/test-defects.db");
+        Path dbFile = tempDir.resolve("test_defects.db");
+        Database.setDbUrl("jdbc:sqlite:" + dbFile.toAbsolutePath());
         Database.initDatabase();
     }
 
