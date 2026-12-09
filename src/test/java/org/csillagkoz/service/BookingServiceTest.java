@@ -136,4 +136,25 @@ class BookingServiceTest {
         assertFalse(bookingService.processCartBooking(null));
         assertFalse(bookingService.processCartBooking(java.util.Collections.emptyList()));
     }
+    
+    @Test
+    @DisplayName("Pontos születésnapi határértékek: ma 0 éves és 18 év mínusz 1 nap még gyermek")
+    void testIsChildExactBirthdayBoundaries() {
+        assertTrue(bookingService.isChild(LocalDate.now()));
+        assertTrue(bookingService.isChild(LocalDate.now().minusYears(18).plusDays(1)));
+        assertFalse(bookingService.isChild(LocalDate.now().minusYears(18)));
+    }
+
+    @Test
+    @DisplayName("Kis- és nagybetű-érzéketlen osztály és bolygótípus kezelés")
+    void testCalculatePrice_CaseInsensitiveAndUnknownValues() {
+        double moonLower = bookingService.calculateTicketPrice(
+                moonFlight, "business", "student", LocalDate.of(2005, 1, 1));
+        // 100 000 * 0.75 * 1.5 * 0.8 = 90 000 Ft
+        assertEquals(90000.0, moonLower, 0.01);
+
+        double fallbackMultipliers = bookingService.calculateTicketPrice(
+                marsFlight, "UNKNOWN_CLASS", "UNKNOWN_TYPE", LocalDate.of(1990, 1, 1));
+        assertEquals(100000.0, fallbackMultipliers, 0.01);
+    }
 }
