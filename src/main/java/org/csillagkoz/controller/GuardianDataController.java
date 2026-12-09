@@ -291,7 +291,10 @@ public class GuardianDataController implements ModelAware {
             String travelClass = model.getSelectedClass() != null ? model.getSelectedClass() : "ECONOMY";
             double price = calculateFinalPrice();
 
-            model.addToCart(new CartItem(flight, passenger, travelClass, model.getSelectedSeat(), price));
+            CartItem item = new CartItem(flight, passenger, travelClass, model.getSelectedSeat(), price);
+            BoardingPassPdfController.rememberCartItemDetails(item, model.getDeparture(), model.getPassengerType(),
+                    model.getEmail(), model.getPhone());
+            model.addToCart(item);
             model.clearCurrentBooking();
 
             App.setRoot("ticket-booking", "Csillagköz - Jegyfoglalás");

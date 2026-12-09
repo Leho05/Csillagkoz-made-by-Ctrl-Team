@@ -225,24 +225,16 @@ public class PaymentController implements ModelAware {
             List<CartItem> cartSnapshot = new ArrayList<>(model.getCart());
             String departureSnapshot = model.getDeparture();
 
-            if (!bookingService.processCartBooking(cartSnapshot)) {
+            List<Ticket> purchasedTickets = bookingService.bookCart(cartSnapshot);
+            if (purchasedTickets.isEmpty()) {
                 showError("Nem sikerült rögzíteni a kosárban lévő foglalásokat az adatbázisban!");
                 return false;
             }
 
-            long baseId = System.currentTimeMillis();
-            int idx = 1;
-            for (CartItem item : cartSnapshot) {
-                Ticket t = new Ticket(
-                        "TKT-" + baseId + "-" + idx++,
-                        item.getPassenger(),
-                        item.getFlight(),
-                        item.getTravelClass(),
-                        item.getPrice(),
-                        item.getSeatNumber()
-                );
+            for (int i = 0; i < purchasedTickets.size(); i++) {
+                Ticket t = purchasedTickets.get(i);
                 try {
-                    generatedPdfs.add(boardingPassPdfController.generateBoardingPass(t, model, departureSnapshot, item));
+                    generatedPdfs.add(boardingPassPdfController.generateBoardingPass(t, model, departureSnapshot, cartSnapshot.get(i)));
                 } catch (IOException e) {
                     System.err.println("PDF generálási hiba (" + t.getTicketId() + "): " + e.getMessage());
                 }

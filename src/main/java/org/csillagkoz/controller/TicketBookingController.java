@@ -111,15 +111,17 @@ public class TicketBookingController implements ModelAware {
         }
 
         Dialog<Void> dialog = new Dialog<>();
-        dialog.setTitle("Jegyeim");
+        dialog.setTitle("Saját jegyeim");
         dialog.setHeaderText(currentUser.getUsername() + " lefoglalt jegyei");
 
         ListView<String> listView = new ListView<>();
+        listView.setId("ownedTicketList");
         listView.setPrefWidth(680);
         listView.setPrefHeight(260);
         refreshMyTicketsList(listView, currentUser.getUsername());
 
         Button cancelTicketBtn = new Button("Kijelölt jegy lemondása");
+        cancelTicketBtn.setDisable(true);
         cancelTicketBtn.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-font-weight: bold;");
         cancelTicketBtn.setOnAction(e -> {
             String selected = listView.getSelectionModel().getSelectedItem();
@@ -141,10 +143,31 @@ public class TicketBookingController implements ModelAware {
             }
         });
 
-        VBox content = new VBox(10, listView, cancelTicketBtn);
+        Button openPdf = new Button("PDF megnyitása");
+        openPdf.setDisable(true);
+        listView.getSelectionModel().selectedItemProperty().addListener((o, previous, selected) -> {
+            openPdf.setDisable(boardingPassFor(selected) == null);
+            cancelTicketBtn.setDisable(selected == null || !selected.startsWith("Jegy: "));
+        });
+        openPdf.setOnAction(e -> {
+            java.io.File file = boardingPassFor(listView.getSelectionModel().getSelectedItem());
+            if (file != null) new BoardingPassPdfController().openPdfFiles(java.util.List.of(file));
+        });
+        javafx.scene.layout.FlowPane actions = new javafx.scene.layout.FlowPane(12, 8, openPdf, cancelTicketBtn);
+        VBox content = new VBox(10, listView, actions);
         dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        dialog.getDialogPane().getButtonTypes().add(new ButtonType("Bezárás", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE));
         dialog.showAndWait();
+    }
+
+    private java.io.File boardingPassFor(String ticketSummary) {
+        if (ticketSummary == null || !ticketSummary.startsWith("Jegy: ")) return null;
+        int end = ticketSummary.indexOf(" |");
+        if (end < 6) return null;
+        String id = ticketSummary.substring(6, end).trim();
+        if (!id.matches("[a-zA-Z0-9_-]+")) return null;
+        java.io.File file = java.nio.file.Path.of("jegyek", id + ".pdf").toFile();
+        return file.isFile() ? file : null;
     }
 
     private void refreshMyTicketsList(ListView<String> listView, String username) {
